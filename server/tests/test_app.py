@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from uuid import uuid4
+
+import pytest
 
 os.environ.setdefault("YC_DATABASE_URL", "sqlite:///./test-cloudcut.db")
 os.environ.setdefault("YC_MAX_RETRIES", "1")
 
+from app.adapters.registry import available_storage_adapters, build_storage_adapter
 from fastapi.testclient import TestClient
 
 from app.db import init_db
@@ -32,6 +36,15 @@ def test_health_and_architecture() -> None:
     assert by_key["taishang-laojun"]["role"].startswith("AI文案")
     assert by_key["clipforge"]["layer"] == "AI生产服务层"
     assert by_key["mdldm-maitian"]["role"].startswith("麦田发布管理")
+    assert by_key["digital-human-workbench"]["layer"] == "AI生产服务层"
+    assert by_key["mdldm-maitian"]["layer"] == "核心控制层"
+    assert by_key["mdldm-maitian-publisher"]["layer"] == "本地执行层"
+
+
+def test_unimplemented_s3_adapter_is_not_silently_local(tmp_path: Path) -> None:
+    assert available_storage_adapters() == ["local"]
+    with pytest.raises(RuntimeError, match="S3 object storage adapter is not implemented"):
+        build_storage_adapter("s3", tmp_path / "objects")
 
 
 def test_project_workflow_task_inline_roundtrip() -> None:

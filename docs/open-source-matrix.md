@@ -27,7 +27,7 @@
 | Redis + redis-py | 7.x / 5.x | `queue` | broker/cache 进程 | Redis 只承载队列和缓存；不把业务状态和任务日志只放 Redis |
 | Celery | 5.x | `celery` | worker 进程 | 与 API 进程分开安装；固定 kombu/billiard 版本并做 broker 兼容测试 |
 | Temporal Python SDK | 1.x | `temporal` | worker 进程 | 与 Celery 二选一；同一任务不同时注册两套 worker |
-| boto3 / MinIO SDK | boto3 1.x 或 minio 7.x | `s3` | 对象存储进程 | 只依赖 ObjectStorageAdapter；避免 SDK 类型泄漏到 API schema |
+| boto3 / MinIO SDK | boto3 1.x 或 minio 7.x | `s3` | 尚未实现 | ObjectStorageAdapter 的预留扩展位；启用时显式失败，不回退到 local |
 | FFmpeg / PyAV | 系统 FFmpeg、按需 PyAV | `render` | 本地执行进程 | FFmpeg 子进程限定在 ClipForge/SeeCut adapter；API 不导入媒体编解码库 |
 | 模型运行时（PyTorch、CUDA） | 按项目锁定 | `model-*` | 模型服务进程 | 每个模型单独镜像和 CUDA 约束；不与 API venv 合并 |
 
@@ -46,5 +46,5 @@
 - 适配器调用必须携带 `execution_id`、`task_id`、`attempt` 和 `timeout_seconds`。
 - 连接失败、5xx、可重试模型错误使用指数退避，最多 `YC_MAX_RETRIES` 次；参数校验和许可证闸门失败直接终止。
 - 超时由 worker 强制取消，API 只保存 `failed` 与错误上下文。
-- 本地默认 inline 适配器用于开发闭环；Celery/Temporal/S3 profile 缺失时返回明确失败状态，部署方在配置中显式选择降级策略。
+- 本地默认 inline 适配器和 local storage 用于开发闭环；Celery/Temporal 未安装或 S3 未实现时返回明确失败状态，不得静默替换成 inline/local；降级策略必须由部署方显式选择。
 - 所有失败写入 `task_logs`，成本和外部调用写入 `cost_records`，便于后续数据回流和策略优化。

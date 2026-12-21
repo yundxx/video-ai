@@ -34,7 +34,9 @@ def build_execution_adapter(name: str):
 def build_storage_adapter(name: str, root):
     if name == "local":
         return LocalObjectStorageAdapter(root)
-    return LocalObjectStorageAdapter(root)
+    if name == "s3":
+        raise RuntimeError("S3 object storage adapter is not implemented; use local or install a configured S3 adapter")
+    raise ValueError("unknown object storage backend: {}".format(name))
 
 
 def available_execution_adapters() -> List[str]:
@@ -42,4 +44,4 @@ def available_execution_adapters() -> List[str]:
 
 
 def available_storage_adapters() -> List[str]:
-    return ["local", "s3"]
+    return ["local"]

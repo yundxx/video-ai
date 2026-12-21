@@ -23,7 +23,7 @@ cp .env.example .env
 | `app/adapters/protocols.py` | 执行器、对象存储、事件总线的稳定协议 |
 | `app/adapters/registry.py` | 根据配置选择实现，隔离可选组件 |
 | `app/adapters/inline.py` | 本地可运行的同步执行实现；Celery/Temporal 目前返回清晰的未安装结果 |
-| `app/adapters/storage.py` | 本地文件对象存储；S3 实现可在同一协议下替换 |
+| `app/adapters/storage.py` | 当前仅实现本地文件对象存储；S3 协议有扩展位，但具体适配器尚未实现，选择 S3 会显式报错 |
 | `app/architecture.py` | 九个核心项目、七层架构、十九阶段的单一元数据来源 |
 | `alembic` | 数据库迁移入口；应用启动仍执行 `create_all`，方便空库体验 |
 
@@ -38,12 +38,12 @@ cp .env.example .env
 | `guozhi-video-breakdown` | AI生产服务层 | 视频理解、镜头拆解与结构化分析 |
 | `taishang-laojun` | AI生产服务层 | AI 文案（选题/改写/合规） |
 | `VoxCPM2/VoxCPM` | 模型与算力层 | 语音生成与声音能力 |
-| `digital-human-workbench` | 应用接入层 | 数字人工作台与人工审片入口 |
+| `digital-human-workbench` | AI生产服务层 | 数字人工作台与多分镜生产 |
 | `LongCat-Video-Avatar/LongCat-Video` | 模型与算力层 | 视频与数字人生成模型 |
 | `ClipForge` | AI生产服务层 | 产品视频（商品图→卖点/分镜/毛片） |
 | `SeeCut` | AI生产服务层 | 智能精剪与成片处理 |
-| `mdldm-maitian` | 应用接入层 | 麦田发布管理（多平台/排期/数据） |
-| `mdldm-maitian-publisher` | 应用接入层 | 发布、排期与平台连接 |
+| `mdldm-maitian` | 核心控制层 | 麦田发布管理（多平台/排期/数据） |
+| `mdldm-maitian-publisher` | 本地执行层 | Chrome 发布执行引擎；上游仓库已归档，接入方式须通过许可证和维护性审核 |
 
 这些项目是外部适配器目标，不是相互复制源码的模块。无许可证项目只通过进程、HTTP 或命令行边界调用，并在许可证人工核验完成前禁止源码合并。AGPL 项目保持独立服务边界并经过许可证闸门，详见 `docs/open-source-matrix.md`。
 

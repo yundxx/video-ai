@@ -98,7 +98,7 @@
 
 ### C01 项目名、能力名和仓库名混用
 
-**证据** 参考 HTML 第 875—957 行定义仓库清单，第 1857—1904 行展示项目关系。VoxCPM2 显示名指向 VoxCPM 仓库，LongCat-Video-Avatar 能力名指向 LongCat-Video 仓库。当前 `server/app/architecture.py` 将 `digital-human-workbench`、`mdldm-maitian` 和 `mdldm-maitian-publisher` 都标在应用接入层，分别混入数字人生产、发布管理和本地 Chrome 执行职责。`CORE_PROJECTS` 的层级与规范职责基线不一致。
+**证据与状态** 参考 HTML 第 875—957 行定义仓库清单，第 1857—1904 行展示项目关系。VoxCPM2 显示名指向 VoxCPM 仓库，LongCat-Video-Avatar 能力名指向 LongCat-Video 仓库。初始实现把数字人生产、麦田发布管理和本地 Chrome 执行都放在应用接入层；后续已修正为 `digital-human-workbench`→AI 生产服务层、`mdldm-maitian`→核心控制层、`mdldm-maitian-publisher`→本地执行层，并由 pytest 回归断言。S3 目前仍未实现，注册器已改成明确失败、不再静默回退 local。
 
 **纠正** 建立单一项目注册清单。每个项目条目明确仓库、系统内适配器、输入输出 Schema、运行位置、验证状态、固定版本、许可证闸门状态和故障替代路径。将数字人工作台归入 AI 生产服务，将麦田发布管理归入核心控制，将 publisher 归入本地执行。所有视图从该清单引用，禁止各图单独维护拼写和职责。
 
