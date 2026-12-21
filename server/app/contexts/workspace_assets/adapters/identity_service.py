@@ -6,6 +6,7 @@ from datetime import timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 import jwt
+from email_validator import EmailNotValidError, validate_email
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
@@ -532,8 +533,11 @@ class IdentityService:
         """Idempotently seed the first administrator from local configuration."""
 
         normalized = normalize_email(email)
-        if not is_valid_email(normalized):
-            raise ValidationError("首个管理员邮箱格式无效")
+        try:
+            validated = validate_email(normalized, check_deliverability=False)
+            normalized = normalize_email(validated.normalized)
+        except EmailNotValidError as exc:
+            raise ValidationError(f"首个管理员邮箱格式无效：{exc}") from exc
         if len(password) < 10:
             raise ValidationError("首个管理员密码至少需要 10 个字符")
         with session_scope() as session:

@@ -19,5 +19,7 @@ redis=ok port=56379
 three_bundle_sha256=2d8b792073a74366bc475c8d57c9c3c5caaf2f33abc6949fd91ed2fe1e26297d
 three_license_sha256=8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc
 three_source_version=0.188.0 (npm package, bundled to classic IIFE for WKWebView file loading)
-xctest=BLOCKED: active toolchain is CommandLineTools, module XCTest unavailable
-cua_ui_observation=BLOCKED: approval request timed out; no accessibility/screen/session input permission
+xctest_native_cli=UNAVAILABLE in pure CommandLineTools: Apple package-provided XCTest module absent
+xctest=PASS: official open-source swift-corelibs-xctest swift-6.0.3-RELEASE commit ec44ea14c8690732474a194ae85c71d22392a7ec built under .tools; real AppModelTests XCTestCase suite Executed 7 tests, 0 failures; evidence docs/evidence/m0-xctest.log
+cua_ui_observation=PASS (2026-12-21 20:24-20:29 CST): accessibility=true screenRecording=true systemInput=true; native login, 10-page click-through, budget creation, health test, offline error/retry, intro, logout, tenant picker, invitation acceptance and Creator read-only verified; evidence docs/evidence/m0-native-*.webp
+desktop_capture=1694x1001 webp per native window screenshot

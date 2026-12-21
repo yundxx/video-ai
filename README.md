@@ -7,7 +7,7 @@
 - **后端**（`server/`）：FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL RLS + Redis。保留旧 `/api/v1` 兼容路由；新增多租户注册/登录/刷新轮换/邀请/租户切换、RBAC，以及单视频 **¥10.00（1000 分）硬上限**预算账户、费率版本、原子预留、结算/释放/不确定、不可变成本流水与 outbox。
 - **客户端**（`client/`）：原生 SwiftUI macOS 14+，浅色白/淡蓝/天蓝十类导航；DTO/Repository/ViewModel、Keychain 会话、401 单次刷新重试、登录/租户选择/邀请接受、总览预算与系统状态实联。项目/素材/工作流/任务/审核/发布在 M0 是明确标记的后续里程碑状态，不是伪造演示数据。
 - **粒子开屏**：WKWebView 只用于一次本地 Three.js 粒子开屏（深空尘埃 → 五旋臂星系 → 量子 AI 核心），约 7.8 秒自动进入原生工作台；无文字/按钮/卡片，可跳过、尊重 reduced-motion、异常直接进入。Three.js 固定 0.188.0，本地经典脚本包，无 CDN 依赖。
-- **验收**：后端旧 3 tests + M0 43 tests 通过；Swift 构建、核心自检、真实后端联调、Chromium 与真实 WKWebView 开屏探针通过。XCTest 因系统只有 CommandLineTools 缺 XCTest SDK 标 BLOCKED；详见 [M0 验收报告](docs/20261221-M0验收报告.md)。
+- **验收**：后端旧 3 tests + M0 44 tests 通过；7 个真实 XCTestCase 通过官方开源 runner 全部通过；Swift 构建、核心自检、真实后端联调、Chromium 与真实 WKWebView 开屏探针通过；原生 GUI 登录、十页点击、预算、错误重试、租户选择与邀请接受已由桌面 CUA 实测并留存截帧。详见 [M0 验收报告](docs/20261221-M0验收报告.md)。
 
 ## 本地运行（M0）
 
@@ -39,7 +39,7 @@ open "client/.build/arm64-apple-macosx/debug/CloudCut AI.app"
 server/scripts/m0_verify.sh
 ```
 
-`swift test` 在当前 CommandLineTools 环境因缺 `XCTest` 模块无法运行；`swift build` 通过不等于 XCTest 通过。无 XCTest 自检为 `swift run --disable-sandbox YunjianCoreChecks`。
+当前只有 CommandLineTools，Apple 自带 `swift test` 包装器找不到 XCTest SDK；真实 XCTest 用例由 `client/scripts/run_xctest_clt.sh` 使用 Apple 开源 `swift-corelibs-xctest` 构建并执行（`Executed 7 tests, 0 failures`）。另有 `YunjianCoreChecks` 无 XCTest 自检。
 
 ## 文档入口
 

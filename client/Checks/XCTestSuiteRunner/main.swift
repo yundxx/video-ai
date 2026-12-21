@@ -1,0 +1,21 @@
+import XCTest
+
+// The active CLT ships no XCTest SDK. This runner is compiled together with the real XCTestCase
+// source against Swift.org's swift-corelibs-xctest so the same seven XCTest methods execute.
+extension AppModelTests {
+    static var allTests: [(String, (AppModelTests) -> () throws -> Void)] {
+        [
+            ("testDesktopNavigationKeepsTenConfirmedDestinations", testDesktopNavigationKeepsTenConfirmedDestinations),
+            ("testDefaultAPIConfigurationMatchesLocalBackendContract", testDefaultAPIConfigurationMatchesLocalBackendContract),
+            ("testAPIConfigurationNormalizesPrefixSlashes", testAPIConfigurationNormalizesPrefixSlashes),
+            ("testIntroPolicyIsOneLaunchAndRespectsReducedMotion", testIntroPolicyIsOneLaunchAndRespectsReducedMotion),
+            ("testMoneyDisplayKeepsTwoDecimalYuanFromFen", testMoneyDisplayKeepsTwoDecimalYuanFromFen),
+            ("testTaskPayloadMatchesLegacyBackendCreateSchema", testTaskPayloadMatchesLegacyBackendCreateSchema),
+            ("testJSONValueRoundTripsNestedPayloads", testJSONValueRoundTripsNestedPayloads)
+        ]
+    }
+}
+
+XCTMain([
+    testCase(AppModelTests.allTests)
+])

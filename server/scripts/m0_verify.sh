@@ -27,9 +27,10 @@ server/scripts/dev_infra.sh reset-test-db >/dev/null
 echo "== [5/10] M0 backend pytest (domain/auth/RLS/budget/outbox) =="
 (cd server && PYTHONPATH=. .venv/bin/pytest -q tests/m0)
 
-echo "== [6/10] Swift build + YunjianCore self-checks =="
+echo "== [6/10] Swift build + self-checks + real XCTestCase suite =="
 (cd client && swift build --disable-sandbox)
 (cd client && CFFIXED_USER_HOME="$REPO_ROOT/.tools/wkhome" swift run --disable-sandbox YunjianCoreChecks)
+client/scripts/run_xctest_clt.sh
 
 echo "== [7/10] Chromium intro visuals/bridge/fallback =="
 NODE_PATH="$REPO_ROOT/.tools/playwright/node_modules" node client/scripts/intro_check.cjs

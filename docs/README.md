@@ -21,6 +21,7 @@
 - [M0 工程底座：需求计划与验收清单](20261221-M0工程底座-需求计划与验收清单.md)
 - [M0 验收报告（真实命令、结果、限制与纠正）](20261221-M0验收报告.md)
 - [M0 原始回归日志](evidence/m0-verify.log)
+- [M0 真实 XCTest 套件输出（7 tests, 0 failures）](evidence/m0-xctest.log)
 - [M0 环境证据](evidence/m0-environment.txt)
 
 ## 现有首轮工程说明

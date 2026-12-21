@@ -3,7 +3,7 @@ postgres=ok port=55432
 redis=ok port=56379
 == [2/10] legacy SQLite pytest (existing 3 tests) ==
 ...                                                                      [100%]
-3 passed in 1.16s
+3 passed in 1.29s
 == [3/10] fresh SQLite Alembic upgrade ==
 INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
 INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
@@ -15,27 +15,45 @@ INFO  [alembic.runtime.migration] Will assume transactional DDL.
 INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial, frozen baseline: create the original eighteen scaffold tables
 INFO  [alembic.runtime.migration] Running upgrade 0001_initial -> 0002_m0_tenancy_budget, M0 tenancy, RLS, budget guard, immutable ledger and outbox
 == [5/10] M0 backend pytest (domain/auth/RLS/budget/outbox) ==
-...........................................                              [100%]
-43 passed in 5.46s
-== [6/10] Swift build + YunjianCore self-checks ==
+............................................                             [100%]
+44 passed in 5.40s
+== [6/10] Swift build + self-checks + real XCTestCase suite ==
 warning: /Users/Admin/Library/org.swift.swiftpm/configuration is not accessible or not writable, disabling user-level cache features.
 warning: /Users/Admin/Library/org.swift.swiftpm/security is not accessible or not writable, disabling user-level cache features.
 warning: /Users/Admin/Library/Caches/org.swift.swiftpm is not accessible or not writable, disabling user-level cache features.
 warning: 'client': failed storing manifest for 'client' in cache: attempt to write a readonly database
+[0/1] Planning build
 Building for debugging...
-[0/10] Write sources
-[1/10] Write swift-version--1AB21518FC5DEDBE.txt
-[3/6] Emitting module YunjianCoreChecks
-[4/6] Compiling YunjianCoreChecks CoreChecks.swift
-[4/7] Write Objects.LinkFileList
-[5/7] Linking YunjianCoreChecks
-[6/7] Applying YunjianCoreChecks
-Build complete! (1.20s)
+[0/9] Write swift-version--1AB21518FC5DEDBE.txt
+Build complete! (0.17s)
 [0/1] Planning build
 Building for debugging...
 [0/3] Write swift-version--1AB21518FC5DEDBE.txt
 Build of product 'YunjianCoreChecks' complete! (0.14s)
 YunjianCoreChecks: all checks passed
+Test Suite 'All tests' started at 2026-12-21 20:30:47.650
+Test Suite 'bin.xctest' started at 2026-12-21 20:30:47.657
+Test Suite 'AppModelTests' started at 2026-12-21 20:30:47.657
+Test Case 'AppModelTests.testDesktopNavigationKeepsTenConfirmedDestinations' started at 2026-12-21 20:30:47.657
+Test Case 'AppModelTests.testDesktopNavigationKeepsTenConfirmedDestinations' passed (0.0 seconds)
+Test Case 'AppModelTests.testDefaultAPIConfigurationMatchesLocalBackendContract' started at 2026-12-21 20:30:47.658
+Test Case 'AppModelTests.testDefaultAPIConfigurationMatchesLocalBackendContract' passed (0.0 seconds)
+Test Case 'AppModelTests.testAPIConfigurationNormalizesPrefixSlashes' started at 2026-12-21 20:30:47.658
+Test Case 'AppModelTests.testAPIConfigurationNormalizesPrefixSlashes' passed (0.0 seconds)
+Test Case 'AppModelTests.testIntroPolicyIsOneLaunchAndRespectsReducedMotion' started at 2026-12-21 20:30:47.658
+Test Case 'AppModelTests.testIntroPolicyIsOneLaunchAndRespectsReducedMotion' passed (0.0 seconds)
+Test Case 'AppModelTests.testMoneyDisplayKeepsTwoDecimalYuanFromFen' started at 2026-12-21 20:30:47.658
+Test Case 'AppModelTests.testMoneyDisplayKeepsTwoDecimalYuanFromFen' passed (0.0 seconds)
+Test Case 'AppModelTests.testTaskPayloadMatchesLegacyBackendCreateSchema' started at 2026-12-21 20:30:47.658
+Test Case 'AppModelTests.testTaskPayloadMatchesLegacyBackendCreateSchema' passed (0.0 seconds)
+Test Case 'AppModelTests.testJSONValueRoundTripsNestedPayloads' started at 2026-12-21 20:30:47.659
+Test Case 'AppModelTests.testJSONValueRoundTripsNestedPayloads' passed (0.0 seconds)
+Test Suite 'AppModelTests' passed at 2026-12-21 20:30:47.659
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'bin.xctest' passed at 2026-12-21 20:30:47.659
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'All tests' passed at 2026-12-21 20:30:47.659
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
 == [7/10] Chromium intro visuals/bridge/fallback ==
 {
   "status": "passed",
@@ -54,7 +72,7 @@ YunjianCoreChecks: all checks passed
   "pointerSkip": {
     "finished": true,
     "reason": "pointer_skip",
-    "elapsedMs": 37,
+    "elapsedMs": 35,
     "durationMs": 7800
   },
   "missingThreeReason": "error",
@@ -65,10 +83,11 @@ YunjianCoreChecks: all checks passed
   ]
 }
 == [8/10] real WKWebView intro bridge ==
+[0/1] Planning build
 Building for debugging...
 [0/3] Write swift-version--1AB21518FC5DEDBE.txt
-Build of product 'WKIntroProbe' complete! (0.17s)
-{"engine":"WKWebView","reason":"timer_complete","wallSeconds":8.817,"dom":{"text":"","canvas":1,"interactive":0,"error":null}}
+Build of product 'WKIntroProbe' complete! (0.20s)
+{"engine":"WKWebView","reason":"timer_complete","wallSeconds":8.784,"dom":{"text":"","canvas":1,"interactive":0,"error":null}}
 == [9/10] packaged .app build + ad-hoc codesign ==
 app=/Users/Admin/Desktop/video/client/.build/arm64-apple-macosx/debug/CloudCut AI.app
 codesign=ok

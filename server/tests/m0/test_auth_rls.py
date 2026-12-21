@@ -243,6 +243,22 @@ def test_bootstrap_admin_is_idempotent_and_password_never_returned(client: TestC
     assert duplicate.json()["error"]["code"] == "email_already_registered"
 
 
+def test_bootstrap_rejects_special_use_local_domain_before_creating_account() -> None:
+    """Regression: Pydantic EmailStr rejects .local, so bootstrap must not create an unusable admin."""
+    from app.contexts.workspace_assets.adapters.identity_service import identity_service
+    from app.shared_kernel.errors import ValidationError
+
+    with pytest.raises(ValidationError) as caught:
+        identity_service.bootstrap_initial_admin(
+            email="admin@cloudcut.local",
+            password="BootstrapPass!2026",
+            display_name="无效邮箱管理员",
+            tenant_name="不应创建",
+            tenant_slug="should-not-exist",
+        )
+    assert caught.value.code == "validation_error"
+
+
 def _post_fixture_rate(client: TestClient, headers: dict, model: str) -> dict:
     now = datetime.now(timezone.utc)
     response = client.post(
