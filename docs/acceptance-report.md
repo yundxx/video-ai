@@ -55,5 +55,3 @@ Swift 检查记录如下。
 3. **P1** 将客户端工作流演示阶段替换为 `GET /api/v1/architecture` 与工作流/任务 API 的真实数据，并补端到端请求/响应契约测试。
 4. **P1** 在具备完整 Xcode/XCTest SDK 的环境中执行新增 Swift 契约测试。
 5. **P2** 统一七层规范标签或为显示标签增加稳定 layer ID。
-
-报告仅写入 `docs/acceptance-report.md`。前后端源文件与其他文档未改动。
