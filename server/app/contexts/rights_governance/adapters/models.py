@@ -26,6 +26,9 @@ class AuthorizationGrantModel(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True, nullable=False)
     asset_id: Mapped[str] = mapped_column(ForeignKey("workspace_assets.id"), index=True, nullable=False)
+    asset_version_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_asset_versions.id"), index=True, nullable=False
+    )
     subject_type: Mapped[str] = mapped_column(String(16), nullable=False)
     subject_name: Mapped[str] = mapped_column(String(160), nullable=False)
     scopes: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)

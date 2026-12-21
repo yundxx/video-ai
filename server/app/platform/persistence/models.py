@@ -21,8 +21,10 @@ from app.contexts.workspace_assets.adapters.persistence.models import (  # noqa:
 )
 from app.contexts.workspace_assets.adapters.persistence.workspace_models import (  # noqa: F401
     WorkspaceAssetModel,
+    WorkspaceAssetVersionModel,
     WorkspaceProjectModel,
     WorkspaceVideoModel,
+    VideoSourceModel,
 )
 from app.contexts.rights_governance.adapters.models import (  # noqa: F401
     AuthorizationGrantEventModel,

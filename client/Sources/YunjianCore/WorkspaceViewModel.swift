@@ -5,6 +5,7 @@ public enum AssetPreviewState {
     case idle
     case loading
     case loaded(URL)
+    case streaming(AuthenticatedMedia)
     case failed(String)
 }
 
@@ -35,27 +36,49 @@ public final class WorkspaceViewModel: ObservableObject {
     @Published public var overviewError: String?
     @Published public private(set) var projectsPhase: LoadPhase<[ProjectDTO]> = .idle
     @Published public private(set) var projects: [ProjectDTO] = []
+    @Published public private(set) var projectTotal = 0
     @Published public var projectSearch = ""
     @Published public var projectStatus = "active"
     @Published public private(set) var selectedProject: ProjectDTO?
     @Published public private(set) var videos: [VideoDTO] = []
+    @Published public private(set) var videoTotal = 0
     @Published public private(set) var videosPhase: LoadPhase<[VideoDTO]> = .idle
 
     @Published public private(set) var assetsPhase: LoadPhase<[AssetDTO]> = .idle
     @Published public private(set) var assets: [AssetDTO] = []
+    @Published public private(set) var assetTotal = 0
     @Published public var assetProjectId = ""
     @Published public var assetKind = ""
     @Published public var assetStatus = "active"
     @Published public var assetSearch = ""
     @Published public private(set) var selectedAsset: AssetDTO?
     @Published public private(set) var authorizations: [AuthorizationGrantDTO] = []
+    @Published public private(set) var assetVersions: [AssetVersionDTO] = []
+    @Published public private(set) var assetVersionTotal = 0
     @Published public private(set) var previewState: AssetPreviewState = .idle
-    @Published public var isUploading = false
+    @Published public private(set) var isUploading = false
+    @Published public private(set) var uploadProgress: Double?
+    @Published public private(set) var uploadSentBytes: Int64 = 0
+    @Published public private(set) var uploadTotalBytes: Int64 = 0
+
+    @Published public private(set) var sourcesVideo: VideoDTO?
+    @Published public private(set) var videoSources: [VideoSourceDTO] = []
+    @Published public private(set) var videoSourcesTotal = 0
+    @Published public private(set) var sourceAssetOptions: [AssetDTO] = []
+    @Published public private(set) var sourceAssetTotal = 0
+    @Published public var sourcesError: String?
 
     @Published public private(set) var members: [MemberDTO] = []
     @Published public var membersError: String?
     @Published public var actionMessage: String?
     @Published public var isBusy = false
+    private var uploadTask: Task<Void, Never>?
+    private var loadingMoreProjects = false
+    private var loadingMoreVideos = false
+    private var loadingMoreAssets = false
+    private var loadingMoreVersions = false
+    private var loadingMoreSources = false
+    private var loadingMoreSourceAssets = false
 
     public init(repository: WorkspaceRepository) {
         self.repository = repository
@@ -66,18 +89,34 @@ public final class WorkspaceViewModel: ObservableObject {
         overviewError = nil
         projectsPhase = .idle
         projects = []
+        projectTotal = 0
         selectedProject = nil
         videos = []
+        videoTotal = 0
         videosPhase = .idle
         assetsPhase = .idle
         assets = []
+        assetTotal = 0
         selectedAsset = nil
         authorizations = []
+        assetVersions = []
+        assetVersionTotal = 0
         previewState = .idle
+        uploadTask?.cancel()
+        uploadTask = nil
+        isUploading = false
+        uploadProgress = nil
+        uploadSentBytes = 0
+        uploadTotalBytes = 0
+        sourcesVideo = nil
+        videoSources = []
+        videoSourcesTotal = 0
+        sourceAssetOptions = []
+        sourceAssetTotal = 0
+        sourcesError = nil
         members = []
         membersError = nil
         actionMessage = nil
-        isUploading = false
         isBusy = false
         assetProjectId = ""
         assetKind = ""
@@ -96,48 +135,92 @@ public final class WorkspaceViewModel: ObservableObject {
         }
     }
 
-    public func loadProjects() async {
-        projectsPhase = .loading
+    public func loadProjects(reset: Bool = true) async {
+        var startedMore = false
+        if !reset {
+            guard !loadingMoreProjects, projects.count < projectTotal else { return }
+            loadingMoreProjects = true
+            startedMore = true
+        } else {
+            projectsPhase = .loading
+        }
+        defer { if startedMore { loadingMoreProjects = false } }
         do {
-            let page = try await repository.listProjects(search: projectSearch.trimmingCharacters(in: .whitespaces), status: projectStatus, limit: 200)
-            projects = page.items
-            projectsPhase = .loaded(page.items)
-            if let selected = selectedProject, let refreshed = page.items.first(where: { $0.id == selected.id }) {
-                selectedProject = refreshed
-            } else if let selected = selectedProject, !page.items.contains(where: { $0.id == selected.id }) {
-                selectedProject = nil
-                videos = []
-                videosPhase = .idle
-            }
-            if selectedProject == nil, let first = page.items.first {
-                await selectProject(first)
+            let offset = reset ? 0 : projects.count
+            let page = try await repository.listProjects(
+                search: projectSearch.trimmingCharacters(in: .whitespaces), status: projectStatus, limit: 20, offset: offset
+            )
+            if reset {
+                projects = page.items
+                projectTotal = page.total
+                projectsPhase = .loaded(page.items)
+                if let selected = selectedProject, let refreshed = page.items.first(where: { $0.id == selected.id }) {
+                    selectedProject = refreshed
+                } else if let selected = selectedProject, !page.items.contains(where: { $0.id == selected.id }) {
+                    selectedProject = nil
+                    videos = []
+                    videoTotal = 0
+                    videosPhase = .idle
+                }
+                if selectedProject == nil, let first = page.items.first {
+                    await selectProject(first)
+                }
+            } else {
+                let existing = Set(projects.map(\.id))
+                projects.append(contentsOf: page.items.filter { !existing.contains($0.id) })
+                projectTotal = page.total
+                projectsPhase = .loaded(projects)
             }
         } catch {
-            projectsPhase = .failed(error.localizedDescription)
+            if reset { projectsPhase = .failed(error.localizedDescription) }
+            else { actionMessage = error.localizedDescription }
         }
     }
+
+    public func loadMoreProjects() async { await loadProjects(reset: false) }
 
     public func selectProject(_ project: ProjectDTO) async {
         selectedProject = project
         await loadVideos(projectId: project.id)
     }
 
-    public func loadVideos(projectId: String? = nil, status: String = "all") async {
+    public func loadVideos(projectId: String? = nil, status: String = "all", reset: Bool = true) async {
         guard let target = projectId ?? selectedProject?.id else {
             videos = []
+            videoTotal = 0
             videosPhase = .idle
             return
         }
-        videosPhase = .loading
+        var startedMore = false
+        if !reset {
+            guard !loadingMoreVideos, videos.count < videoTotal else { return }
+            loadingMoreVideos = true
+            startedMore = true
+        } else {
+            videosPhase = .loading
+        }
+        defer { if startedMore { loadingMoreVideos = false } }
         do {
-            let page = try await repository.listVideos(projectId: target, status: status, limit: 200)
+            let offset = reset ? 0 : videos.count
+            let page = try await repository.listVideos(projectId: target, status: status, limit: 20, offset: offset)
             guard selectedProject?.id == target else { return }
-            videos = page.items
-            videosPhase = .loaded(page.items)
+            if reset {
+                videos = page.items
+                videoTotal = page.total
+                videosPhase = .loaded(page.items)
+            } else {
+                let existing = Set(videos.map(\.id))
+                videos.append(contentsOf: page.items.filter { !existing.contains($0.id) })
+                videoTotal = page.total
+                videosPhase = .loaded(videos)
+            }
         } catch {
-            videosPhase = .failed(error.localizedDescription)
+            if reset { videosPhase = .failed(error.localizedDescription) }
+            else { actionMessage = error.localizedDescription }
         }
     }
+
+    public func loadMoreVideos() async { await loadVideos(reset: false) }
 
     @discardableResult
     public func createProject(name: String, description: String) async -> Bool {
@@ -276,52 +359,165 @@ public final class WorkspaceViewModel: ObservableObject {
         }
     }
 
-    public func loadAssets() async {
-        assetsPhase = .loading
+    public func loadAssets(reset: Bool = true) async {
+        var startedMore = false
+        if !reset {
+            guard !loadingMoreAssets, assets.count < assetTotal else { return }
+            loadingMoreAssets = true
+            startedMore = true
+        } else {
+            assetsPhase = .loading
+        }
+        defer { if startedMore { loadingMoreAssets = false } }
         do {
+            let offset = reset ? 0 : assets.count
             let page = try await repository.listAssets(
                 projectId: assetProjectId.isEmpty ? nil : assetProjectId,
                 kind: assetKind.isEmpty ? nil : assetKind,
                 status: assetStatus,
                 search: assetSearch.trimmingCharacters(in: .whitespaces),
-                limit: 200
+                limit: 20, offset: offset
             )
-            assets = page.items
-            assetsPhase = .loaded(page.items)
-            if let current = selectedAsset {
-                if let refreshed = page.items.first(where: { $0.id == current.id }) {
+            if reset {
+                assets = page.items
+                assetTotal = page.total
+                assetsPhase = .loaded(page.items)
+                if let current = selectedAsset, let refreshed = page.items.first(where: { $0.id == current.id }) {
                     selectedAsset = refreshed
                 }
-                // Keep a selected asset visible while rights panel is open even if a filter changed.
+            } else {
+                let existing = Set(assets.map(\.id))
+                assets.append(contentsOf: page.items.filter { !existing.contains($0.id) })
+                assetTotal = page.total
+                assetsPhase = .loaded(assets)
             }
         } catch {
-            assetsPhase = .failed(error.localizedDescription)
+            if reset { assetsPhase = .failed(error.localizedDescription) }
+            else { actionMessage = error.localizedDescription }
         }
     }
 
-    @discardableResult
-    public func uploadAsset(projectId: String, fileURL: URL) async -> Bool {
-        guard !isUploading else { return false }
+    public func loadMoreAssets() async { await loadAssets(reset: false) }
+
+    private func beginUpload(message: String) {
         isUploading = true
+        uploadProgress = 0
+        uploadSentBytes = 0
+        uploadTotalBytes = 0
+        actionMessage = message
+    }
+
+    private func finishUpload() {
+        isUploading = false
+        uploadProgress = nil
+        uploadSentBytes = 0
+        uploadTotalBytes = 0
+        uploadTask = nil
+    }
+
+    private func uploadProgressHandler() -> @Sendable (Int64, Int64) -> Void {
+        { [weak self] sent, total in
+            Task { @MainActor [weak self] in
+                guard let self, self.isUploading else { return }
+                self.uploadSentBytes = sent
+                self.uploadTotalBytes = total
+                self.uploadProgress = total > 0 ? min(1.0, max(0.0, Double(sent) / Double(total))) : nil
+            }
+        }
+    }
+
+    private func performUpload(projectId: String, fileURL: URL) async -> Bool {
         actionMessage = "正在流式上传并探测媒体…"
-        defer { isUploading = false }
         do {
             let mime = Self.mimeType(for: fileURL.pathExtension)
-            let result = try await repository.uploadAsset(projectId: projectId, fileURL: fileURL, mimeType: mime)
-            actionMessage = "素材“\(result.asset.name)”已登记 · \(MediaFormat.bytes(result.asset.sizeBytes)) · SHA-256 前 8 位 \(result.asset.sha256.prefix(8))\(result.deduplicated ? " · 复用同租户已有对象" : "")"
+            let result = try await repository.uploadAsset(
+                projectId: projectId, fileURL: fileURL, mimeType: mime, progress: uploadProgressHandler()
+            )
+            actionMessage = "素材“\(result.asset.name)”已登记 · v\(result.asset.currentVersionNumber ?? 1) · \(MediaFormat.bytes(result.asset.sizeBytes)) · SHA-256 前 8 位 \(result.asset.sha256.prefix(8))\(result.deduplicated ? " · 复用同租户已有对象" : "")"
             assetStatus = "active"
-            await loadAssets()
+            await loadAssets(reset: true)
             await loadOverview()
             await selectAsset(result.asset)
             return true
+        } catch is CancellationError {
+            actionMessage = "上传已取消，multipart 临时文件已清理。"
+            return false
+        } catch let error as URLError where error.code == .cancelled {
+            actionMessage = "上传已取消，multipart 临时文件已清理。"
+            return false
         } catch {
             actionMessage = error.localizedDescription
             return false
         }
     }
 
+    /// Starts a cancellable upload owned by the ViewModel and publishes byte progress on the main actor.
+    public func startUpload(projectId: String, fileURL: URL) {
+        guard !isUploading else { return }
+        beginUpload(message: "准备上传本地素材…")
+        uploadTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let scoped = fileURL.startAccessingSecurityScopedResource()
+            _ = await self.performUpload(projectId: projectId, fileURL: fileURL)
+            if scoped { fileURL.stopAccessingSecurityScopedResource() }
+            self.finishUpload()
+        }
+    }
+
+    public func cancelUpload() {
+        guard isUploading else { return }
+        actionMessage = "正在取消上传…"
+        uploadTask?.cancel()
+    }
+
+    @discardableResult
+    public func uploadAsset(projectId: String, fileURL: URL) async -> Bool {
+        guard !isUploading else { return false }
+        beginUpload(message: "准备上传本地素材…")
+        defer { finishUpload() }
+        let scoped = fileURL.startAccessingSecurityScopedResource()
+        defer { if scoped { fileURL.stopAccessingSecurityScopedResource() } }
+        return await performUpload(projectId: projectId, fileURL: fileURL)
+    }
+
+    private func performVersionUpload(asset: AssetDTO, fileURL: URL) async -> Bool {
+        actionMessage = "正在流式上传素材新版本并探测媒体…"
+        do {
+            let mime = Self.mimeType(for: fileURL.pathExtension)
+            let result = try await repository.uploadAssetVersion(
+                assetId: asset.id, fileURL: fileURL, mimeType: mime, progress: uploadProgressHandler()
+            )
+            actionMessage = "已上传 v\(result.version.versionNumber) · \(MediaFormat.bytes(result.version.sizeBytes)) · SHA-256 前 8 位 \(result.version.sha256.prefix(8))\(result.deduplicated ? " · 复用已有对象" : "")；旧版本与授权历史保留"
+            await loadAssets(reset: true)
+            await loadOverview()
+            await selectAsset(result.asset)
+            return true
+        } catch is CancellationError {
+            actionMessage = "新版本上传已取消，原当前版本未改变。"
+            return false
+        } catch let error as URLError where error.code == .cancelled {
+            actionMessage = "新版本上传已取消，原当前版本未改变。"
+            return false
+        } catch {
+            actionMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    public func startAssetVersionUpload(asset: AssetDTO, fileURL: URL) {
+        guard !isUploading else { return }
+        beginUpload(message: "准备上传素材新版本…")
+        uploadTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let scoped = fileURL.startAccessingSecurityScopedResource()
+            _ = await self.performVersionUpload(asset: asset, fileURL: fileURL)
+            if scoped { fileURL.stopAccessingSecurityScopedResource() }
+            self.finishUpload()
+        }
+    }
+
     public func archiveAsset(_ asset: AssetDTO) async {
-        await performAssetAction(success: "素材已归档；本地对象与授权历史保留") {
+        await performAssetAction(success: "素材已归档；全部版本、本地对象与版本级授权历史保留") {
             try await self.repository.archiveAsset(id: asset.id)
         }
     }
@@ -335,7 +531,7 @@ public final class WorkspaceViewModel: ObservableObject {
         do {
             let updated = try await repository.updateAsset(id: asset.id, name: name)
             actionMessage = "素材已重命名为“\(updated.name)”"
-            await loadAssets()
+            await loadAssets(reset: true)
             if selectedAsset?.id == updated.id { selectedAsset = updated }
             return true
         } catch {
@@ -345,7 +541,7 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     public func restoreAsset(_ asset: AssetDTO) async {
-        await performAssetAction(success: "素材已恢复") {
+        await performAssetAction(success: "素材已恢复；版本级授权继续可见") {
             try await self.repository.restoreAsset(id: asset.id)
         }
     }
@@ -358,7 +554,7 @@ public final class WorkspaceViewModel: ObservableObject {
         do {
             let updated = try await operation()
             actionMessage = success
-            await loadAssets()
+            await loadAssets(reset: true)
             await loadOverview()
             if selectedAsset?.id == updated.id {
                 selectedAsset = updated
@@ -371,18 +567,60 @@ public final class WorkspaceViewModel: ObservableObject {
     public func selectAsset(_ asset: AssetDTO) async {
         selectedAsset = asset
         authorizations = []
+        assetVersions = []
+        assetVersionTotal = 0
         previewState = .loading
         let assetId = asset.id
         async let grantsTask = repository.listAuthorizations(assetId: assetId)
-        async let fileTask = repository.downloadAsset(asset)
+        async let versionsTask = repository.listAssetVersions(assetId: assetId, limit: 20, offset: 0)
         do {
-            let (grants, url) = try await (grantsTask, fileTask)
+            let (grants, versions) = try await (grantsTask, versionsTask)
             guard selectedAsset?.id == assetId else { return }
             authorizations = grants
-            previewState = .loaded(url)
+            assetVersions = versions.items
+            assetVersionTotal = versions.total
+            if asset.kind == "image" {
+                let url = try await repository.downloadAsset(asset)
+                guard selectedAsset?.id == assetId else { return }
+                previewState = .loaded(url)
+            } else {
+                let media = try await repository.streamingMedia(for: asset)
+                guard selectedAsset?.id == assetId else { return }
+                previewState = .streaming(media)
+            }
         } catch {
             guard selectedAsset?.id == assetId else { return }
             previewState = .failed(error.localizedDescription)
+        }
+    }
+
+    public func loadMoreAssetVersions() async {
+        guard let asset = selectedAsset, !loadingMoreVersions, assetVersions.count < assetVersionTotal else { return }
+        loadingMoreVersions = true
+        defer { loadingMoreVersions = false }
+        do {
+            let page = try await repository.listAssetVersions(assetId: asset.id, limit: 20, offset: assetVersions.count)
+            let existing = Set(assetVersions.map(\.id))
+            assetVersions.append(contentsOf: page.items.filter { !existing.contains($0.id) })
+            assetVersionTotal = page.total
+        } catch {
+            actionMessage = error.localizedDescription
+        }
+    }
+
+    public func activateAssetVersion(_ version: AssetVersionDTO) async {
+        guard let asset = selectedAsset, !isBusy else { return }
+        isBusy = true
+        actionMessage = nil
+        defer { isBusy = false }
+        do {
+            let updated = try await repository.activateAssetVersion(assetId: asset.id, versionId: version.id)
+            actionMessage = "当前版本已切换为 v\(version.versionNumber)：预览与版本级授权摘要已更新；其他版本历史保留"
+            await loadAssets(reset: true)
+            await loadOverview()
+            await selectAsset(updated)
+        } catch {
+            actionMessage = error.localizedDescription
         }
     }
 
@@ -421,10 +659,11 @@ public final class WorkspaceViewModel: ObservableObject {
                     validFrom: formatter.string(from: validFrom),
                     validUntil: validUntil.map { formatter.string(from: $0) },
                     evidenceRef: evidenceRef,
-                    notes: notes
+                    notes: notes,
+                    assetVersionId: asset.currentVersionId
                 )
             )
-            actionMessage = "授权已登记并写入不可变事件历史"
+            actionMessage = "授权已登记到当前素材版本并写入不可变事件历史"
             authorizations = try await repository.listAuthorizations(assetId: asset.id)
             await loadAssets()
             await loadOverview()
@@ -448,6 +687,137 @@ public final class WorkspaceViewModel: ObservableObject {
             await loadOverview()
         } catch {
             actionMessage = error.localizedDescription
+        }
+    }
+
+    // ---- video sources (M1.1) ----------------------------------------------
+    public func openVideoSources(_ video: VideoDTO) async {
+        sourcesVideo = video
+        videoSources = []
+        videoSourcesTotal = 0
+        sourceAssetOptions = []
+        sourceAssetTotal = 0
+        sourcesError = nil
+        await loadVideoSources(reset: true)
+        await loadSourceAssetOptions(reset: true)
+    }
+
+    public func loadVideoSources(reset: Bool = true) async {
+        guard let video = sourcesVideo else { return }
+        var startedMore = false
+        if !reset {
+            guard !loadingMoreSources, videoSources.count < videoSourcesTotal else { return }
+            loadingMoreSources = true
+            startedMore = true
+        }
+        defer { if startedMore { loadingMoreSources = false } }
+        do {
+            let page = try await repository.listVideoSources(
+                videoId: video.id, limit: 20, offset: reset ? 0 : videoSources.count
+            )
+            guard sourcesVideo?.id == video.id else { return }
+            if reset {
+                videoSources = page.items
+            } else {
+                let existing = Set(videoSources.map(\.id))
+                videoSources.append(contentsOf: page.items.filter { !existing.contains($0.id) })
+            }
+            videoSourcesTotal = page.total
+            sourcesError = nil
+        } catch {
+            sourcesError = error.localizedDescription
+        }
+    }
+
+    public func loadMoreVideoSources() async { await loadVideoSources(reset: false) }
+
+    public func loadSourceAssetOptions(reset: Bool = true) async {
+        var startedMore = false
+        if !reset {
+            guard !loadingMoreSourceAssets, sourceAssetOptions.count < sourceAssetTotal else { return }
+            loadingMoreSourceAssets = true
+            startedMore = true
+        }
+        defer { if startedMore { loadingMoreSourceAssets = false } }
+        do {
+            let page = try await repository.listAssets(
+                status: "active", limit: 20, offset: reset ? 0 : sourceAssetOptions.count
+            )
+            if reset { sourceAssetOptions = page.items }
+            else {
+                let existing = Set(sourceAssetOptions.map(\.id))
+                sourceAssetOptions.append(contentsOf: page.items.filter { !existing.contains($0.id) })
+            }
+            sourceAssetTotal = page.total
+        } catch {
+            sourcesError = error.localizedDescription
+        }
+    }
+
+    public func loadMoreSourceAssetOptions() async { await loadSourceAssetOptions(reset: false) }
+
+    @discardableResult
+    public func addVideoSource(assetId: String, role: String) async -> Bool {
+        guard let video = sourcesVideo, !isBusy else { return false }
+        isBusy = true
+        sourcesError = nil
+        defer { isBusy = false }
+        do {
+            _ = try await repository.addVideoSource(videoId: video.id, assetId: assetId, role: role)
+            actionMessage = "来源已添加为“\(AuthorizationLabels.sourceRole(role))”；引用当前素材版本"
+            await loadVideoSources(reset: true)
+            return true
+        } catch {
+            sourcesError = error.localizedDescription
+            return false
+        }
+    }
+
+    public func updateVideoSourceRole(_ source: VideoSourceDTO, role: String) async {
+        guard !isBusy else { return }
+        isBusy = true
+        sourcesError = nil
+        defer { isBusy = false }
+        do {
+            _ = try await repository.updateVideoSource(sourceId: source.id, role: role)
+            actionMessage = "来源角色已调整为“\(AuthorizationLabels.sourceRole(role))”"
+            await loadVideoSources(reset: true)
+        } catch {
+            sourcesError = error.localizedDescription
+        }
+    }
+
+    public func removeVideoSource(_ source: VideoSourceDTO) async {
+        guard !isBusy else { return }
+        isBusy = true
+        sourcesError = nil
+        defer { isBusy = false }
+        do {
+            _ = try await repository.removeVideoSource(sourceId: source.id)
+            actionMessage = "已移除来源“\(source.assetName)”；素材、版本与授权历史保留"
+            await loadVideoSources(reset: true)
+        } catch {
+            sourcesError = error.localizedDescription
+        }
+    }
+
+    public func moveVideoSource(_ source: VideoSourceDTO, offset: Int) async {
+        guard let video = sourcesVideo, !isBusy,
+              let index = videoSources.firstIndex(where: { $0.id == source.id }) else { return }
+        let target = index + offset
+        guard videoSources.indices.contains(target) else { return }
+        var reordered = videoSources
+        reordered.swapAt(index, target)
+        isBusy = true
+        sourcesError = nil
+        defer { isBusy = false }
+        do {
+            videoSources = try await repository.reorderVideoSources(videoId: video.id, sourceIds: reordered.map(\.id))
+            videoSourcesTotal = max(videoSourcesTotal, videoSources.count)
+            actionMessage = "来源顺序已保存（第 \(target + 1) 位）"
+        } catch {
+            sourcesError = error.localizedDescription
+            await loadVideoSources(reset: true)
         }
     }
 

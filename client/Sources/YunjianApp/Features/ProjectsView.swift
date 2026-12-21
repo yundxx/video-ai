@@ -11,6 +11,7 @@ struct ProjectsView: View {
     @State private var showCreateVideo = false
     @State private var pendingArchiveProject: ProjectDTO?
     @State private var pendingArchiveVideo: VideoDTO?
+    @State private var showSourcesVideo: VideoDTO?
 
     private var canCreateProject: Bool { WorkspacePermissions.canCreateProject(profile.role) }
 
@@ -81,6 +82,9 @@ struct ProjectsView: View {
                     durationSeconds: duration, aspectRatio: aspect
                 )
             }
+        }
+        .sheet(item: $showSourcesVideo) { video in
+            VideoSourcesSheet(video: video, profile: profile)
         }
         .confirmationDialog(
             "归档项目？", isPresented: Binding(
@@ -187,8 +191,14 @@ struct ProjectsView: View {
                     }
                 }
             }
-            Text("共 \(workspace.projects.count) 个当前筛选结果 · 当前角色 \(RoleTitle.display(profile.role))")
+            Text("共 \(workspace.projectTotal) 个当前筛选结果 · 已加载 \(workspace.projects.count) · 每页 20 条 · 当前角色 \(RoleTitle.display(profile.role))")
                 .font(.system(size: 9)).foregroundStyle(CCPalette.faint)
+            if workspace.projects.count < workspace.projectTotal {
+                Button {
+                    Task { await workspace.loadMoreProjects() }
+                } label: { Label("加载更多项目", systemImage: "ellipsis.circle") }
+                    .buttonStyle(CCSecondaryButtonStyle())
+            }
         }
     }
 
@@ -241,8 +251,21 @@ struct ProjectsView: View {
                             detail: canManage(project) && project.status == "active" ? "新建视频会自动创建预算账户，硬上限不超过 ¥10.00。" : "归档项目或只读角色不能新建视频。"
                         )
                     } else {
-                        VStack(spacing: 10) {
-                            ForEach(videos) { video in videoRow(video, project: project) }
+                        VStack(alignment: .leading, spacing: 9) {
+                            VStack(spacing: 10) {
+                                ForEach(videos) { video in videoRow(video, project: project) }
+                            }
+                            HStack {
+                                Text("共 \(workspace.videoTotal) 个视频 · 已加载 \(workspace.videos.count) · 每页 20 条")
+                                    .font(.system(size: 9)).foregroundStyle(CCPalette.faint)
+                                Spacer()
+                                if workspace.videos.count < workspace.videoTotal {
+                                    Button {
+                                        Task { await workspace.loadMoreVideos() }
+                                    } label: { Label("加载更多视频", systemImage: "ellipsis.circle") }
+                                        .buttonStyle(CCSecondaryButtonStyle())
+                                }
+                            }
                         }
                     }
                 }
@@ -297,18 +320,27 @@ struct ProjectsView: View {
                 Spacer()
                 if video.status == "active" && canManage(project) {
                     HStack(spacing: 7) {
+                        Button { showSourcesVideo = video } label: { Label("来源", systemImage: "list.bullet.rectangle") }
+                            .buttonStyle(CCSecondaryButtonStyle())
                         Button { editingVideo = video } label: { Label("编辑", systemImage: "pencil") }
                             .buttonStyle(CCSecondaryButtonStyle())
                         Button { pendingArchiveVideo = video } label: { Text("归档") }
                             .buttonStyle(CCSecondaryButtonStyle())
                     }
                 } else if video.status == "archived" && WorkspacePermissions.canRestore(profile.role) {
-                    Button {
-                        Task {
-                            await workspace.restoreVideo(video)
-                            await budgets.load()
-                        }
-                    } label: { Text("恢复") }.buttonStyle(CCSecondaryButtonStyle())
+                    HStack(spacing: 7) {
+                        Button { showSourcesVideo = video } label: { Label("来源", systemImage: "list.bullet.rectangle") }
+                            .buttonStyle(CCSecondaryButtonStyle())
+                        Button {
+                            Task {
+                                await workspace.restoreVideo(video)
+                                await budgets.load()
+                            }
+                        } label: { Text("恢复") }.buttonStyle(CCSecondaryButtonStyle())
+                    }
+                } else {
+                    Button { showSourcesVideo = video } label: { Label("来源", systemImage: "list.bullet.rectangle") }
+                        .buttonStyle(CCSecondaryButtonStyle())
                 }
             }
             HStack(spacing: 17) {

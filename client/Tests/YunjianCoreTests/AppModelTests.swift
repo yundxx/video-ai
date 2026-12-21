@@ -96,6 +96,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(asset.kind, "image")
         XCTAssertEqual(asset.mediaMetadata["width"], .number(64))
         XCTAssertEqual(asset.activeAuthorizationCount, 1)
+        XCTAssertNil(asset.currentVersionId)
         let grantJSON = #"{"id":"g1","asset_id":"a1","subject_type":"person","subject_name":"模特甲","scopes":["edit","publish"],"valid_from":"t0","valid_until":null,"evidence_ref":"vault://x","notes":"","status":"active","record_status":"active","granted_by":"u1","revoked_by":null,"revoked_at":null,"revoke_reason":null,"created_at":"t0","updated_at":"t0"}"#
         let grant = try decoder.decode(AuthorizationGrantDTO.self, from: Data(grantJSON.utf8))
         XCTAssertEqual(grant.scopes, ["edit", "publish"])
@@ -115,5 +116,36 @@ final class AppModelTests: XCTestCase {
         XCTAssertNil(object["description"])
         XCTAssertNil(object["aspectRatio"])
         XCTAssertTrue(object["targetDurationSeconds"] is NSNull)
+    }
+
+    func testM11AssetVersionSourceDTOsAndVersionBoundGrantEncoding() throws {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let assetJSON = #"{"id":"a1","project_id":"p1","video_id":null,"name":"图片 v2","original_filename":"image.png","media_type":"image/png","kind":"image","size_bytes":170,"sha256":"newsha","object_key":"tenants/t/assets/ne/newsha.png","media_metadata":{"width":80,"height":60},"status":"active","source":"local_upload","created_by":"u1","archived_by":null,"archived_at":null,"created_at":"t0","updated_at":"t1","version":2,"current_version_id":"ver2","current_version_number":2,"active_authorization_count":0,"expiring_authorization_count":0,"authorization_state":"none"}"#
+        let asset = try decoder.decode(AssetDTO.self, from: Data(assetJSON.utf8))
+        XCTAssertEqual(asset.currentVersionId, "ver2")
+        XCTAssertEqual(asset.currentVersionNumber, 2)
+        let versionJSON = #"{"id":"ver2","asset_id":"a1","version_number":2,"name":"图片 v2","original_filename":"image.png","media_type":"image/png","kind":"image","size_bytes":170,"sha256":"newsha","object_key":"tenants/t/assets/ne/newsha.png","media_metadata":{"width":80,"height":60},"created_by":"u1","created_at":"t1","is_current":true,"active_authorization_count":1,"expiring_authorization_count":0,"authorization_state":"authorized"}"#
+        let version = try decoder.decode(AssetVersionDTO.self, from: Data(versionJSON.utf8))
+        XCTAssertEqual(version.versionNumber, 2)
+        XCTAssertTrue(version.isCurrent)
+        XCTAssertEqual(version.mediaMetadata["width"], .number(80))
+        let sourceJSON = #"{"id":"s1","video_id":"v1","asset_id":"a1","asset_version_id":"ver2","role":"voiceover","sort_order":3,"created_by":"u1","created_at":"t1","asset_name":"音频","original_filename":"audio.wav","kind":"audio","media_type":"audio/wav","version_number":2,"sha256":"abc","size_bytes":22050}"#
+        let source = try decoder.decode(VideoSourceDTO.self, from: Data(sourceJSON.utf8))
+        XCTAssertEqual(source.role, "voiceover")
+        XCTAssertEqual(source.assetVersionId, "ver2")
+        XCTAssertEqual(source.sortOrder, 3)
+        XCTAssertEqual(AuthorizationLabels.sourceRole("music"), "音乐")
+        XCTAssertEqual(AuthorizationLabels.sourceRole("reference"), "参考")
+        let request = AuthorizationCreateRequest(
+            subjectType: "asset", subjectName: "版权主体", scopes: ["edit"],
+            validFrom: "2026-12-21T00:00:00Z", validUntil: nil,
+            evidenceRef: "vault://m11/version", notes: "", assetVersionId: "ver2"
+        )
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder.encode(request)) as? [String: Any])
+        XCTAssertEqual(object["asset_version_id"] as? String, "ver2")
+        XCTAssertNil(object["valid_until"])
     }
 }

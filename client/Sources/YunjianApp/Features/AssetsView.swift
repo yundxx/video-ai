@@ -4,11 +4,17 @@ import SwiftUI
 import UniformTypeIdentifiers
 import YunjianCore
 
+private enum AssetImportMode {
+    case newAsset(projectId: String)
+    case newVersion(AssetDTO)
+}
+
 struct AssetsView: View {
     let profile: MeDTO
     @EnvironmentObject private var workspace: WorkspaceViewModel
     @EnvironmentObject private var budgets: BudgetViewModel
     @State private var showImporter = false
+    @State private var importMode: AssetImportMode?
     @State private var uploadProjectId = ""
     @State private var pendingArchiveAsset: AssetDTO?
     @State private var renamingAsset: AssetDTO?
@@ -52,19 +58,23 @@ struct AssetsView: View {
                 uploadProjectId = workspace.selectedProject?.id ?? workspace.projects.first(where: { $0.status == "active" })?.id ?? ""
             }
         }
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.movie, .audio, .image], allowsMultipleSelection: false) { result in
+        .fileImporter(
+            isPresented: $showImporter,
+            allowedContentTypes: importerAllowedTypes,
+            allowsMultipleSelection: false
+        ) { result in
+            guard let mode = importMode else { return }
             switch result {
             case .success(let urls):
                 guard let url = urls.first else { return }
-                let projectId = uploadProjectId
-                Task { @MainActor in
-                    let scoped = url.startAccessingSecurityScopedResource()
-                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    _ = await workspace.uploadAsset(projectId: projectId, fileURL: url)
+                switch mode {
+                case .newAsset(let projectId): workspace.startUpload(projectId: projectId, fileURL: url)
+                case .newVersion(let target): workspace.startAssetVersionUpload(asset: target, fileURL: url)
                 }
             case .failure(let error):
-                workspace.actionMessage = "选择素材文件失败：\(error.localizedDescription)"
+                workspace.actionMessage = "选择媒体文件失败：\(error.localizedDescription)"
             }
+            importMode = nil
         }
         .sheet(isPresented: $showGrantSheet) {
             if let asset = workspace.selectedAsset {
@@ -109,6 +119,7 @@ struct AssetsView: View {
     }
 
     private var uploadBar: some View {
+        VStack(alignment: .leading, spacing: 9) {
         HStack(spacing: 10) {
             Image(systemName: "arrow.up.circle.fill")
                 .font(.system(size: 18, weight: .semibold))
@@ -128,20 +139,53 @@ struct AssetsView: View {
             .labelsHidden()
             .frame(width: 220)
             .disabled(workspace.isUploading)
-            Button {
-                showImporter = true
-            } label: {
-                HStack(spacing: 6) {
-                    if workspace.isUploading { ProgressView().controlSize(.mini).tint(.white) }
-                    Text(workspace.isUploading ? "正在上传…" : "选择本地文件上传")
+            if workspace.isUploading {
+                Button { workspace.cancelUpload() } label: {
+                    Label("取消上传", systemImage: "xmark.circle")
                 }
+                .buttonStyle(CCSecondaryButtonStyle())
+            } else {
+                Button {
+                    importMode = .newAsset(projectId: uploadProjectId)
+                    showImporter = true
+                } label: {
+                    Label("选择本地文件上传", systemImage: "arrow.up.doc")
+                }
+                .buttonStyle(CCPrimaryButtonStyle())
+                .disabled(uploadProjectId.isEmpty)
             }
-            .buttonStyle(CCPrimaryButtonStyle())
-            .disabled(uploadProjectId.isEmpty || workspace.isUploading)
+        }
+        if workspace.isUploading {
+            HStack(spacing: 10) {
+                ProgressView(value: workspace.uploadProgress ?? 0)
+                    .progressViewStyle(.linear)
+                    .tint(CCPalette.accent)
+                Text("\(Int(((workspace.uploadProgress ?? 0) * 100).rounded()))% · \(MediaFormat.bytes(Int(workspace.uploadSentBytes))) / \(workspace.uploadTotalBytes > 0 ? MediaFormat.bytes(Int(workspace.uploadTotalBytes)) : "准备中")")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(CCPalette.accent)
+                    .frame(width: 190, alignment: .trailing)
+            }
+        }
         }
         .padding(.horizontal, 15).padding(.vertical, 12)
         .background(Color.white, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 15).stroke(CCPalette.line, lineWidth: 1))
+    }
+
+    private func allowedTypes(for kind: String) -> [UTType] {
+        switch kind {
+        case "video": return [.movie]
+        case "audio": return [.audio]
+        case "image": return [.image]
+        default: return [.movie, .audio, .image]
+        }
+    }
+
+    private var importerAllowedTypes: [UTType] {
+        switch importMode {
+        case .newVersion(let target): return allowedTypes(for: target.kind)
+        case .newAsset, .none: return [.movie, .audio, .image]
+        }
     }
 
     private var assetBrowser: some View {
@@ -193,8 +237,14 @@ struct AssetsView: View {
                     }
                 }
             }
-            Text("共 \(workspace.assets.count) 个当前筛选结果 · Creator 仅见自己的项目/素材")
+            Text("共 \(workspace.assetTotal) 个当前筛选结果 · 已加载 \(workspace.assets.count) · 每页 20 条 · Creator 仅见自己的项目/素材")
                 .font(.system(size: 9)).foregroundStyle(CCPalette.faint)
+            if workspace.assets.count < workspace.assetTotal {
+                Button {
+                    Task { await workspace.loadMoreAssets() }
+                } label: { Label("加载更多素材", systemImage: "ellipsis.circle") }
+                    .buttonStyle(CCSecondaryButtonStyle())
+            }
         }
     }
 
@@ -243,6 +293,7 @@ struct AssetsView: View {
         if let asset = workspace.selectedAsset {
             VStack(alignment: .leading, spacing: 14) {
                 assetHeader(asset)
+                versionsSection(asset)
                 previewCard(asset)
                 metadataCard(asset)
                 authorizationSection(asset)
@@ -256,11 +307,85 @@ struct AssetsView: View {
         }
     }
 
-    private func assetHeader(_ asset: AssetDTO) -> some View {
+    private func canManage(_ asset: AssetDTO) -> Bool {
         let projectCreator = workspace.projects.first(where: { $0.id == asset.projectId })?.createdBy ?? ""
-        let manageable = WorkspacePermissions.canManageAsset(
+        return WorkspacePermissions.canManageAsset(
             role: profile.role, userId: profile.user.id, assetCreatedBy: asset.createdBy, projectCreatedBy: projectCreator
         )
+    }
+
+    private func versionsSection(_ asset: AssetDTO) -> some View {
+        let manageable = canManage(asset)
+        return CCCard(padding: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("素材版本").font(.system(size: 13, weight: .bold)).foregroundStyle(CCPalette.ink)
+                        Text("版本快照不可变；授权只对其绑定的确切版本生效。新版本初始未授权，切回仍有效旧版本会恢复该版授权判断。")
+                            .font(.system(size: 10)).foregroundStyle(CCPalette.muted)
+                    }
+                    Spacer()
+                    if manageable && asset.status == "active" {
+                        Button {
+                            importMode = .newVersion(asset)
+                            showImporter = true
+                        } label: { Label("上传新版本", systemImage: "plus.square.on.square") }
+                            .buttonStyle(CCSecondaryButtonStyle())
+                            .disabled(workspace.isUploading || workspace.isBusy)
+                    }
+                }
+                if workspace.assetVersions.isEmpty {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("正在读取版本历史…").font(.system(size: 11)).foregroundStyle(CCPalette.muted)
+                    }
+                } else {
+                    VStack(spacing: 7) {
+                        ForEach(workspace.assetVersions) { version in versionRow(version, asset: asset, manageable: manageable) }
+                    }
+                    HStack {
+                        Text("共 \(workspace.assetVersionTotal) 个不可变版本 · 已加载 \(workspace.assetVersions.count)")
+                            .font(.system(size: 9)).foregroundStyle(CCPalette.faint)
+                        Spacer()
+                        if workspace.assetVersions.count < workspace.assetVersionTotal {
+                            Button("加载更多版本") { Task { await workspace.loadMoreAssetVersions() } }
+                                .buttonStyle(CCSecondaryButtonStyle())
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func versionRow(_ version: AssetVersionDTO, asset: AssetDTO, manageable: Bool) -> some View {
+        HStack(spacing: 9) {
+            CCStatusBadge(text: "v\(version.versionNumber)", tone: version.isCurrent ? .blue : .neutral)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(version.name).font(.system(size: 11, weight: .bold)).foregroundStyle(CCPalette.ink).lineLimit(1)
+                    if version.isCurrent { CCStatusBadge(text: "当前版本", tone: .green) }
+                    CCStatusBadge(
+                        text: version.activeAuthorizationCount > 0 ? "本版授权 \(version.activeAuthorizationCount)" : "本版未授权",
+                        tone: version.activeAuthorizationCount > 0 ? .violet : .amber
+                    )
+                }
+                Text("\(version.originalFilename) · \(MediaFormat.bytes(version.sizeBytes)) · SHA \(version.sha256.prefix(10))… · \(version.createdAt)")
+                    .font(.system(size: 9, design: .monospaced)).foregroundStyle(CCPalette.muted).lineLimit(1)
+            }
+            Spacer()
+            if !version.isCurrent && manageable && asset.status == "active" {
+                Button("设为当前") { Task { await workspace.activateAssetVersion(version) } }
+                    .buttonStyle(CCSecondaryButtonStyle())
+                    .disabled(workspace.isBusy || workspace.isUploading)
+            }
+        }
+        .padding(9)
+        .background(version.isCurrent ? CCPalette.accentWash.opacity(0.7) : CCPalette.surfaceSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(CCPalette.line.opacity(0.85), lineWidth: 1))
+    }
+
+    private func assetHeader(_ asset: AssetDTO) -> some View {
+        let manageable = canManage(asset)
         return CCCard {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
@@ -307,6 +432,8 @@ struct AssetsView: View {
                         CCErrorState(message: message, retry: { Task { await workspace.selectAsset(asset) } })
                     case .loaded(let url):
                         NativeAssetPreview(asset: asset, url: url)
+                    case .streaming(let media):
+                        NativeAssetPreview(asset: asset, media: media)
                     }
                 }
             }
@@ -354,8 +481,8 @@ struct AssetsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("授权与同意").font(.system(size: 13, weight: .bold)).foregroundStyle(CPaletteInk)
-                        Text("状态由服务端按生效/到期/撤销时间计算；每次授予与撤销写入只追加事件。")
+                        Text("授权与同意 · 当前版本 v\(asset.currentVersionNumber ?? 1)").font(.system(size: 13, weight: .bold)).foregroundStyle(CPaletteInk)
+                        Text("仅显示绑定该确切版本的授权；状态由服务端按生效/到期/撤销时间计算，授予与撤销写入只追加事件。")
                             .font(.system(size: 10)).foregroundStyle(CCPalette.muted)
                     }
                     Spacer()
@@ -368,7 +495,7 @@ struct AssetsView: View {
                     }
                 }
                 if workspace.authorizations.isEmpty {
-                    Text("尚未登记任何授权。生产/发布前将因缺少有效授权被阻断。")
+                    Text("当前版本 v\(asset.currentVersionNumber ?? 1) 尚未登记任何授权。生产/发布前将因缺少有效授权被阻断。")
                         .font(.system(size: 11)).foregroundStyle(CCPalette.amber)
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(CCPalette.amberWash, in: RoundedRectangle(cornerRadius: 11))
@@ -388,6 +515,7 @@ struct AssetsView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 7) {
                         Text(grant.subjectName).font(.system(size: 12, weight: .bold)).foregroundStyle(CCPalette.ink)
+                        CCStatusBadge(text: "v\(grant.versionNumber ?? 1)", tone: .blue)
                         CCStatusBadge(text: AuthorizationLabels.subjectType(grant.subjectType), tone: .violet)
                         CCStatusBadge(text: AuthorizationLabels.status(grant.status), tone: tone)
                     }
@@ -462,16 +590,36 @@ struct AssetsView: View {
 private let CPaletteInk = CCPalette.ink
 private let CPaletteMuted = CCPalette.muted
 
+private enum NativePreviewSource: Equatable {
+    case file(URL)
+    case stream(AuthenticatedMedia)
+
+    var imageURL: URL? {
+        if case .file(let url) = self { return url }
+        return nil
+    }
+}
+
 private struct NativeAssetPreview: View {
     let asset: AssetDTO
-    let url: URL
+    let source: NativePreviewSource
     @State private var player: AVPlayer?
+
+    init(asset: AssetDTO, url: URL) {
+        self.asset = asset
+        self.source = .file(url)
+    }
+
+    init(asset: AssetDTO, media: AuthenticatedMedia) {
+        self.asset = asset
+        self.source = .stream(media)
+    }
 
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: 0x071426))
             if asset.kind == "image" {
-                if let image = NSImage(contentsOf: url) {
+                if let url = source.imageURL, let image = NSImage(contentsOf: url) {
                     Image(nsImage: image).resizable().scaledToFit().padding(10)
                 } else {
                     Text("图片无法解码").font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
@@ -479,6 +627,15 @@ private struct NativeAssetPreview: View {
             } else {
                 NativePlayerView(player: player)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                if case .stream = source {
+                    Text("HTTP Range 206 流式读取 · 不整文件下载")
+                        .font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+                        .padding(.horizontal, 9).padding(.vertical, 5)
+                        .background(Color.black.opacity(0.5), in: Capsule())
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(12)
+                        .allowsHitTesting(false)
+                }
                 if asset.kind == "audio" {
                     HStack(spacing: 8) {
                         Image(systemName: "waveform").foregroundStyle(CCPalette.sky)
@@ -495,15 +652,23 @@ private struct NativeAssetPreview: View {
         }
         .frame(height: 245)
         .onAppear { preparePlayer() }
-        .onChange(of: url) { _, _ in preparePlayer() }
+        .onChange(of: source) { _, _ in preparePlayer() }
         .onDisappear { player?.pause() }
     }
 
     private func preparePlayer() {
         guard asset.kind != "image" else { return }
-        let newPlayer = AVPlayer(url: url)
-        player = newPlayer
-        newPlayer.play()
+        switch source {
+        case .file(let url):
+            player = AVPlayer(url: url)
+        case .stream(let media):
+            let urlAsset = AVURLAsset(
+                url: media.url,
+                options: ["AVURLAssetHTTPHeaderFieldsKey": media.headers]
+            )
+            player = AVPlayer(playerItem: AVPlayerItem(asset: urlAsset))
+        }
+        player?.play()
     }
 }
 

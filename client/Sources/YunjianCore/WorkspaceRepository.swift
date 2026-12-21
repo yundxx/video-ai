@@ -11,7 +11,7 @@ public final class WorkspaceRepository: @unchecked Sendable {
         try await client.send(path: "workspace/overview")
     }
 
-    public func listProjects(search: String = "", status: String = "active", limit: Int = 100, offset: Int = 0) async throws -> ProjectListDTO {
+    public func listProjects(search: String = "", status: String = "active", limit: Int = 20, offset: Int = 0) async throws -> ProjectListDTO {
         var query = [
             URLQueryItem(name: "status", value: status),
             URLQueryItem(name: "limit", value: String(limit)),
@@ -41,7 +41,7 @@ public final class WorkspaceRepository: @unchecked Sendable {
         try await client.send(path: "workspace/projects/\(APIClient.pathSegment(id))/restore", method: "POST")
     }
 
-    public func listVideos(projectId: String, status: String = "active", limit: Int = 200, offset: Int = 0) async throws -> VideoListDTO {
+    public func listVideos(projectId: String, status: String = "active", limit: Int = 20, offset: Int = 0) async throws -> VideoListDTO {
         try await client.send(
             path: "workspace/projects/\(APIClient.pathSegment(projectId))/videos",
             queryItems: [
@@ -77,7 +77,7 @@ public final class WorkspaceRepository: @unchecked Sendable {
         try await client.send(path: "workspace/videos/\(APIClient.pathSegment(id))/restore", method: "POST")
     }
 
-    public func listAssets(projectId: String? = nil, kind: String? = nil, status: String = "active", search: String = "", limit: Int = 200, offset: Int = 0) async throws -> AssetListDTO {
+    public func listAssets(projectId: String? = nil, kind: String? = nil, status: String = "active", search: String = "", limit: Int = 20, offset: Int = 0) async throws -> AssetListDTO {
         var query = [
             URLQueryItem(name: "status", value: status),
             URLQueryItem(name: "limit", value: String(limit)),
@@ -95,7 +95,8 @@ public final class WorkspaceRepository: @unchecked Sendable {
         filename: String? = nil,
         mimeType: String = "application/octet-stream",
         videoId: String? = nil,
-        name: String? = nil
+        name: String? = nil,
+        progress: (@Sendable (Int64, Int64) -> Void)? = nil
     ) async throws -> AssetUploadDTO {
         var fields: [String: String] = [:]
         if let videoId, !videoId.isEmpty { fields["video_id"] = videoId }
@@ -105,7 +106,42 @@ public final class WorkspaceRepository: @unchecked Sendable {
             fileURL: fileURL,
             filename: filename ?? fileURL.lastPathComponent,
             mimeType: mimeType,
-            fields: fields
+            fields: fields,
+            progress: progress
+        )
+    }
+
+    public func listAssetVersions(assetId: String, limit: Int = 20, offset: Int = 0) async throws -> AssetVersionListDTO {
+        try await client.send(
+            path: "workspace/assets/\(APIClient.pathSegment(assetId))/versions",
+            queryItems: [URLQueryItem(name: "limit", value: String(limit)), URLQueryItem(name: "offset", value: String(offset))]
+        )
+    }
+
+    public func uploadAssetVersion(
+        assetId: String,
+        fileURL: URL,
+        filename: String? = nil,
+        mimeType: String = "application/octet-stream",
+        name: String? = nil,
+        progress: (@Sendable (Int64, Int64) -> Void)? = nil
+    ) async throws -> AssetVersionUploadDTO {
+        var fields: [String: String] = [:]
+        if let name, !name.isEmpty { fields["name"] = name }
+        return try await client.uploadMultipart(
+            path: "workspace/assets/\(APIClient.pathSegment(assetId))/versions",
+            fileURL: fileURL,
+            filename: filename ?? fileURL.lastPathComponent,
+            mimeType: mimeType,
+            fields: fields,
+            progress: progress
+        )
+    }
+
+    public func activateAssetVersion(assetId: String, versionId: String) async throws -> AssetDTO {
+        try await client.send(
+            path: "workspace/assets/\(APIClient.pathSegment(assetId))/versions/\(APIClient.pathSegment(versionId))/activate",
+            method: "POST"
         )
     }
 
@@ -125,11 +161,56 @@ public final class WorkspaceRepository: @unchecked Sendable {
         try await client.send(path: "workspace/assets/\(APIClient.pathSegment(id))/restore", method: "POST")
     }
 
-    public func downloadAsset(_ asset: AssetDTO) async throws -> URL {
+    public func downloadAsset(_ asset: AssetDTO, versionId: String? = nil) async throws -> URL {
         let ext = URL(fileURLWithPath: asset.originalFilename).pathExtension
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cloudcut-preview", isDirectory: true)
-        let destination = folder.appendingPathComponent(asset.id + (ext.isEmpty ? "" : ".\(ext)"))
-        return try await client.downloadAuthenticated(path: "workspace/assets/\(APIClient.pathSegment(asset.id))/content", to: destination)
+        let versionName = (versionId ?? asset.currentVersionId ?? "current").prefix(12)
+        let destination = folder.appendingPathComponent("\(asset.id)-\(versionName)" + (ext.isEmpty ? "" : ".\(ext)"))
+        return try await client.downloadAuthenticated(
+            path: "workspace/assets/\(APIClient.pathSegment(asset.id))/content",
+            queryItems: versionId.map { [URLQueryItem(name: "version_id", value: $0)] } ?? [],
+            to: destination
+        )
+    }
+
+    public func streamingMedia(for asset: AssetDTO, versionId: String? = nil) async throws -> AuthenticatedMedia {
+        try await client.authenticatedStreamingRequest(
+            path: "workspace/assets/\(APIClient.pathSegment(asset.id))/content",
+            queryItems: versionId.map { [URLQueryItem(name: "version_id", value: $0)] } ?? []
+        )
+    }
+
+    public func listVideoSources(videoId: String, limit: Int = 20, offset: Int = 0) async throws -> VideoSourceListDTO {
+        try await client.send(
+            path: "workspace/videos/\(APIClient.pathSegment(videoId))/sources",
+            queryItems: [URLQueryItem(name: "limit", value: String(limit)), URLQueryItem(name: "offset", value: String(offset))]
+        )
+    }
+
+    public func addVideoSource(videoId: String, assetId: String, role: String, assetVersionId: String? = nil) async throws -> VideoSourceDTO {
+        try await client.send(
+            path: "workspace/videos/\(APIClient.pathSegment(videoId))/sources",
+            body: VideoSourceCreateRequest(assetId: assetId, assetVersionId: assetVersionId, role: role)
+        )
+    }
+
+    public func updateVideoSource(sourceId: String, role: String? = nil, assetVersionId: String? = nil) async throws -> VideoSourceDTO {
+        try await client.send(
+            path: "workspace/video-sources/\(APIClient.pathSegment(sourceId))",
+            method: "PATCH",
+            body: VideoSourceUpdateRequest(role: role, assetVersionId: assetVersionId, sortOrder: nil)
+        )
+    }
+
+    public func removeVideoSource(sourceId: String) async throws -> VideoSourceRemoveDTO {
+        try await client.send(path: "workspace/video-sources/\(APIClient.pathSegment(sourceId))", method: "DELETE")
+    }
+
+    public func reorderVideoSources(videoId: String, sourceIds: [String]) async throws -> [VideoSourceDTO] {
+        try await client.send(
+            path: "workspace/videos/\(APIClient.pathSegment(videoId))/sources/reorder",
+            body: VideoSourceReorderRequest(sourceIds: sourceIds)
+        )
     }
 
     public func listAuthorizations(assetId: String) async throws -> [AuthorizationGrantDTO] {

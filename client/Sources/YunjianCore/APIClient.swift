@@ -42,6 +42,24 @@ public enum APIClientError: Error, LocalizedError, CustomNSError, Sendable {
     }
 }
 
+private final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    let onProgress: @Sendable (Int64, Int64) -> Void
+
+    init(onProgress: @escaping @Sendable (Int64, Int64) -> Void) {
+        self.onProgress = onProgress
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didSendBodyData bytesSent: Int64,
+        totalBytesSent: Int64,
+        totalBytesExpectedToSend: Int64
+    ) {
+        onProgress(totalBytesSent, totalBytesExpectedToSend)
+    }
+}
+
 /// URLSession transport with Bearer injection, structured API errors and one serialized refresh + retry on 401.
 public final class APIClient: @unchecked Sendable {
     public let configuration: APIConfiguration
@@ -133,7 +151,8 @@ public final class APIClient: @unchecked Sendable {
         filename: String? = nil,
         mimeType: String = "application/octet-stream",
         fields: [String: String] = [:],
-        authenticated: Bool = true
+        authenticated: Bool = true,
+        progress: (@Sendable (Int64, Int64) -> Void)? = nil
     ) async throws -> Response {
         let boundary = "CloudCut-\(UUID().uuidString)"
         let temporary = FileManager.default.temporaryDirectory
@@ -158,10 +177,16 @@ public final class APIClient: @unchecked Sendable {
             let input = try FileHandle(forReadingFrom: fileURL)
             defer { try? input.close() }
             while let chunk = try input.read(upToCount: 1024 * 1024), !chunk.isEmpty {
+                try Task.checkCancellation()
                 try output.write(contentsOf: chunk)
             }
+            try Task.checkCancellation()
             try append("\r\n--\(boundary)--\r\n")
             try output.close()
+        } catch is CancellationError {
+            try? output.close()
+            try? manager.removeItem(at: temporary)
+            throw CancellationError()
         } catch {
             try? output.close()
             try? manager.removeItem(at: temporary)
@@ -180,8 +205,11 @@ public final class APIClient: @unchecked Sendable {
             }
             return request
         }
+        let progressDelegate = progress.map { UploadProgressDelegate(onProgress: $0) }
         func upload(_ request: URLRequest) async throws -> (Data, URLResponse) {
-            do { return try await session.upload(for: request, fromFile: temporary) }
+            do { return try await session.upload(for: request, fromFile: temporary, delegate: progressDelegate) }
+            catch is CancellationError { throw CancellationError() }
+            catch let error as URLError where error.code == .cancelled { throw CancellationError() }
             catch { throw APIClientError.transport(error.localizedDescription) }
         }
         var (data, response) = try await upload(makeUploadRequest())
@@ -198,10 +226,29 @@ public final class APIClient: @unchecked Sendable {
         return try decode(Response.self, from: try validatedData(data, response: response))
     }
 
+    /// Returns a fresh short-lived bearer header pair for AVFoundation Range requests.
+    public func authenticatedStreamingRequest(path: String, queryItems: [URLQueryItem] = []) async throws -> AuthenticatedMedia {
+        if tokenStore.currentRefreshToken() != nil {
+            do { _ = try await refreshSessionOnce() }
+            catch {
+                tokenStore.clear()
+                invalidatedHandler()?()
+                throw error
+            }
+        }
+        guard let token = tokenStore.currentAccessToken() else {
+            throw APIClientError.httpStatus(code: 401, message: "登录会话已失效", apiCode: "invalid_token")
+        }
+        let url = try makeURL(path: path, queryItems: queryItems, apiScoped: true)
+        return AuthenticatedMedia(url: url, headers: ["Authorization": "Bearer \(token)", "Accept": "*/*"])
+    }
+
     /// Authenticated streaming download to a local temporary URL for native image/video/audio preview.
-    public func downloadAuthenticated(path: String, to destination: URL) async throws -> URL {
+    public func downloadAuthenticated(
+        path: String, queryItems: [URLQueryItem] = [], to destination: URL
+    ) async throws -> URL {
         func makeDownloadRequest() throws -> URLRequest {
-            var request = try makeRequest(path: path, method: "GET", queryItems: [], body: nil, apiScoped: true)
+            var request = try makeRequest(path: path, method: "GET", queryItems: queryItems, body: nil, apiScoped: true)
             request.timeoutInterval = 600
             if let token = tokenStore.currentAccessToken() {
                 request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

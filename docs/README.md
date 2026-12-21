@@ -28,6 +28,11 @@
 - [M1 最终全量门禁日志（M1_VERIFY_OK）](evidence/m1-verify.log)
 - [M1 真实 XCTest 套件输出（10 tests, 0 failures）](evidence/m1-xctest.log)
 - M1 原生 GUI 截帧：`evidence/m1-native-*.webp`（14 张，见验收报告对照表）
+- [M1.1 素材版本/VideoSource/流式体验：需求计划与验收清单](20261221-M1.1素材版本来源分页-需求计划与验收清单.md)
+- [M1.1 验收报告（不可变版本、版本级授权、来源管理、Range、真实进度/取消、分页）](20261221-M1.1验收报告.md)
+- [M1.1 最终全量门禁日志（M11_VERIFY_OK）](evidence/m11-verify.log)
+- [M1.1 真实 XCTest 套件输出（11 tests, 0 failures）](evidence/m11-xctest.log)
+- [M1.1 原生 GUI 实测观察摘录](evidence/m11-native-observations.md)；截帧 `evidence/m11-native-*.webp`（10 张，见验收报告对照表）
 
 ## 现有首轮工程说明
 

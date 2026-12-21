@@ -1,6 +1,15 @@
 # 云剪 AI（CloudCut AI）
 
-云端编排、原生 macOS 工作台、本地 Mac 辅助执行的智能短视频生产系统。当前已完成 **M0 工程底座 + M1 工作区/素材/授权**；真实工作流、渲染与成片属于后续里程碑，未提前宣称完成。
+云端编排、原生 macOS 工作台、本地 Mac 辅助执行的智能短视频生产系统。当前已完成 **M0 工程底座 + M1 工作区/素材/授权 + M1.1 素材版本/来源/流式体验**；真实工作流、渲染与成片属于后续里程碑，未提前宣称完成。
+
+## 已完成：M1.1 素材版本 / VideoSource / 流式体验
+
+- **不可变版本与版本级授权**：`workspace_asset_versions` 只 INSERT，触发器拒绝改删；新版本同 kind、保留旧快照/对象，新版本初始未授权，切回仍有效旧版恢复该版授权判断；现有素材/授权迁移 v1。
+- **VideoSource**：独立多对多来源表记录确切素材版本、画面/配音/音乐/参考角色与顺序；原生来源弹窗可添加当前版本、上移下移、改角色、确认移除；移除来源不删素材/版本/授权。
+- **真实上传体验**：单文件真实字节/百分比进度、取消（不写断点续传）；取消清理磁盘 multipart 临时体。原生真实上传512MB与1.5GB有效 WAV 完成，取消期间无新素材/临时残留。
+- **鉴权 Range**：GET/HEAD 200/206/416、ETag、Content-Range；视频/音频 AVURLAsset 带短期 Bearer 原生流式读取，图片仍整文件 NSImage；实际验收后端多次206。
+- **分页**：项目/视频/素材/来源每页20、加载更多、total/已加载数；素材页真实验收21条由20到21。
+- **验收**：最终 `server/scripts/m11_verify.sh` 退出 0 / `M11_VERIFY_OK`；旧 SQLite 3、M0 44、M1 13、M1.1 7 passed；真实 XCTest 11/11；真实后端 Swift 联调含版本/授权/Range/进度/取消/来源/分页；10张原生 GUI 截帧。详见 [M1.1 验收报告](docs/20261221-M1.1验收报告.md)。
 
 ## 已完成：M1 工作区 / 素材 / 授权
 
@@ -47,9 +56,10 @@ open "client/.build/arm64-apple-macosx/debug/CloudCut AI.app"
 ```bash
 server/scripts/m0_verify.sh
 server/scripts/m1_verify.sh
+server/scripts/m11_verify.sh
 ```
 
-当前只有 CommandLineTools，Apple 自带 `swift test` 包装器找不到 XCTest SDK；真实 XCTest 用例由 `client/scripts/run_xctest_clt.sh` 使用 Apple 开源 `swift-corelibs-xctest` 构建并执行（M1 最终 `Executed 10 tests, 0 failures`）。另有 `YunjianCoreChecks` 无 XCTest 自检。`m1_verify.sh` 需要已运行的本地后端（`127.0.0.1:8000`）做最后真实联调；前端复验请重新运行 `build_app.sh` 后打开生成的 `.app`。
+当前只有 CommandLineTools，Apple 自带 `swift test` 包装器找不到 XCTest SDK；真实 XCTest 用例由 `client/scripts/run_xctest_clt.sh` 使用 Apple 开源 `swift-corelibs-xctest` 构建并执行（M1.1 最终 `Executed 11 tests, 0 failures`）。另有 `YunjianCoreChecks` 无 XCTest 自检。`m11_verify.sh` 需要已运行的本地后端（`127.0.0.1:8000`）做最后真实联调；前端复验请重新运行 `build_app.sh` 后打开生成的 `.app`。
 
 ## 文档入口
 
@@ -58,6 +68,8 @@ server/scripts/m1_verify.sh
 - [M0 验收报告](docs/20261221-M0验收报告.md)
 - [M1 需求计划与验收清单](docs/20261221-M1工作区素材授权-需求计划与验收清单.md)
 - [M1 验收报告](docs/20261221-M1验收报告.md)
+- [M1.1 需求计划与验收清单](docs/20261221-M1.1素材版本来源分页-需求计划与验收清单.md)
+- [M1.1 验收报告](docs/20261221-M1.1验收报告.md)
 - [前后端开发计划](docs/20261221-前后端开发计划.md)
 - [单视频 ¥10 硬上限预算设计](docs/20261221-预算控制设计-单视频10元硬上限.md)
 - [DDD 领域设计](docs/20261221-ddd领域拆分与调用设计.md)

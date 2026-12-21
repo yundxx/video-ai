@@ -9,6 +9,7 @@ from pathlib import PurePosixPath
 from typing import Any, Dict, List, Optional, Protocol, Tuple
 
 from sqlalchemy import func, or_, select
+from sqlalchemy import update as sa_update
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -26,10 +27,13 @@ from app.contexts.workspace_assets.adapters.persistence.models import (
 )
 from app.contexts.workspace_assets.adapters.persistence.workspace_models import (
     WorkspaceAssetModel,
+    WorkspaceAssetVersionModel,
     WorkspaceProjectModel,
     WorkspaceVideoModel,
+    VideoSourceModel,
 )
 from app.contexts.workspace_assets.domain.workspace import (
+    VIDEO_SOURCE_ROLES,
     can_assign_owner,
     can_create_project,
     can_manage_asset,
@@ -38,6 +42,7 @@ from app.contexts.workspace_assets.domain.workspace import (
     can_restore,
     classify_upload_filename,
     validate_aspect_ratio,
+    validate_source_role_kind,
     validate_upload_size,
 )
 from app.platform.messaging.outbox import append_outbox
@@ -202,15 +207,16 @@ class WorkspaceService:
             raise NotFoundError("素材不存在", code="asset_not_found")
         return asset, project
 
-    def _asset_dict(
-        self, session: Session, asset: WorkspaceAssetModel, now: Optional[datetime] = None
-    ) -> Dict[str, Any]:
-        now = now or self._now()
+    def _grant_counts(
+        self, session: Session, asset_id: str, version_id: Optional[str], now: datetime
+    ) -> Tuple[int, int]:
+        if version_id is None:
+            return 0, 0
         grants = list(
             session.scalars(
                 select(AuthorizationGrantModel).where(
-                    AuthorizationGrantModel.asset_id == asset.id,
-                    AuthorizationGrantModel.tenant_id == asset.tenant_id,
+                    AuthorizationGrantModel.asset_id == asset_id,
+                    AuthorizationGrantModel.asset_version_id == version_id,
                 )
             )
         )
@@ -227,6 +233,60 @@ class WorkspaceService:
                 active += 1
                 if grant.valid_until is not None and ensure_utc(grant.valid_until) <= now + timedelta(days=7):
                     expiring += 1
+        return active, expiring
+
+    def _load_asset_version(
+        self, session: Session, asset: WorkspaceAssetModel, version_id: Optional[str]
+    ) -> WorkspaceAssetVersionModel:
+        target = version_id or asset.current_version_id
+        version = session.scalar(
+            select(WorkspaceAssetVersionModel).where(
+                WorkspaceAssetVersionModel.id == target,
+                WorkspaceAssetVersionModel.asset_id == asset.id,
+                WorkspaceAssetVersionModel.tenant_id == asset.tenant_id,
+            )
+        )
+        if version is None:
+            raise NotFoundError("素材版本不存在", code="asset_version_not_found")
+        return version
+
+    def _version_dict(
+        self, session: Session, asset: WorkspaceAssetModel, version: WorkspaceAssetVersionModel, now: datetime
+    ) -> Dict[str, Any]:
+        active, expiring = self._grant_counts(session, asset.id, version.id, now)
+        return {
+            "id": version.id,
+            "asset_id": version.asset_id,
+            "version_number": version.version_number,
+            "name": version.name,
+            "original_filename": version.original_filename,
+            "media_type": version.media_type,
+            "kind": version.kind,
+            "size_bytes": version.size_bytes,
+            "sha256": version.sha256,
+            "object_key": version.object_key,
+            "media_metadata": version.media_metadata,
+            "created_by": version.created_by,
+            "created_at": _iso(version.created_at),
+            "is_current": asset.current_version_id == version.id,
+            "active_authorization_count": active,
+            "expiring_authorization_count": expiring,
+            "authorization_state": "authorized" if active else "none",
+        }
+
+    def _asset_dict(
+        self, session: Session, asset: WorkspaceAssetModel, now: Optional[datetime] = None
+    ) -> Dict[str, Any]:
+        now = now or self._now()
+        active, expiring = self._grant_counts(session, asset.id, asset.current_version_id, now)
+        current = None
+        if asset.current_version_id is not None:
+            current = session.scalar(
+                select(WorkspaceAssetVersionModel).where(
+                    WorkspaceAssetVersionModel.id == asset.current_version_id,
+                    WorkspaceAssetVersionModel.asset_id == asset.id,
+                )
+            )
         return {
             "id": asset.id,
             "project_id": asset.project_id,
@@ -247,6 +307,8 @@ class WorkspaceService:
             "created_at": _iso(asset.created_at),
             "updated_at": _iso(asset.updated_at),
             "version": asset.version,
+            "current_version_id": asset.current_version_id,
+            "current_version_number": current.version_number if current is not None else 0,
             "active_authorization_count": active,
             "expiring_authorization_count": expiring,
             "authorization_state": "authorized" if active else "none",
@@ -311,7 +373,10 @@ class WorkspaceService:
                 select(AuthorizationGrantModel.valid_from, AuthorizationGrantModel.valid_until, AuthorizationGrantModel.status)
                 .join(WorkspaceAssetModel, WorkspaceAssetModel.id == AuthorizationGrantModel.asset_id)
                 .join(WorkspaceProjectModel, WorkspaceProjectModel.id == WorkspaceAssetModel.project_id)
-                .where(grant_cond)
+                .where(
+                    grant_cond,
+                    AuthorizationGrantModel.asset_version_id == WorkspaceAssetModel.current_version_id,
+                )
             ).all()
             active_grants = sum(
                 1
@@ -750,9 +815,20 @@ class WorkspaceService:
                     media_type=mime, kind=kind, size_bytes=size, sha256=digest,
                     object_key=object_key, media_metadata=metadata, status="active",
                     source="local_upload", created_by=principal.user_id,
-                    created_at=now, updated_at=now, version=1,
+                    created_at=now, updated_at=now, version=1, current_version_id=None,
                 )
                 session.add(asset)
+                session.flush()
+                version = WorkspaceAssetVersionModel(
+                    id=new_id(), tenant_id=principal.tenant_id, asset_id=asset.id,
+                    version_number=1, name=normalized_name, original_filename=base,
+                    media_type=mime, kind=kind, size_bytes=size, sha256=digest,
+                    object_key=object_key, media_metadata=metadata,
+                    created_by=principal.user_id, created_at=now,
+                )
+                session.add(version)
+                session.flush()
+                asset.current_version_id = version.id
                 session.flush()
                 append_outbox(
                     session,
@@ -767,6 +843,169 @@ class WorkspaceService:
         finally:
             await upload.close()
             self.storage.discard(temp_path)
+
+    async def upload_asset_version(
+        self,
+        principal: AuthContext,
+        asset_id: str,
+        upload: AsyncUpload,
+        name: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        base, extension, kind, mime = classify_upload_filename(upload.filename or "")
+        with tenant_session(principal.tenant_id, principal.user_id) as session:
+            asset, project = self._load_asset(session, principal, asset_id)
+            if not can_manage_asset(principal.role, principal.user_id, asset.created_by, project.created_by):
+                raise AuthorizationError("当前角色不能上传该素材的新版本", code="asset_write_forbidden")
+            if asset.status != "active" or project.status != "active":
+                raise ConflictError("归档素材或项目不能上传新版本", code="asset_or_project_archived")
+            if kind != asset.kind:
+                raise ValidationError(
+                    "新版本必须保持原素材类型", code="version_kind_mismatch",
+                    status_code=422, details={"expected": asset.kind, "actual": kind},
+                )
+        settings = get_settings()
+        temp_path = self.storage.new_temp_path()
+        hasher = hashlib.sha256()
+        size = 0
+        created_new_blob = False
+        try:
+            with temp_path.open("wb") as target:
+                while True:
+                    chunk = await upload.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    size += len(chunk)
+                    validate_upload_size(size, settings.max_upload_bytes)
+                    hasher.update(chunk)
+                    target.write(chunk)
+                target.flush()
+                os.fsync(target.fileno())
+            validate_upload_size(size, settings.max_upload_bytes)
+            metadata = self._probe_media(temp_path, kind, extension)
+            digest = hasher.hexdigest()
+            object_key = f"tenants/{principal.tenant_id}/assets/{digest[:2]}/{digest}{extension}"
+            created_new_blob = self.storage.commit_temp(temp_path, object_key)
+            now = self._now()
+            with tenant_session(principal.tenant_id, principal.user_id) as session:
+                asset, project = self._load_asset(session, principal, asset_id, lock=True)
+                if not can_manage_asset(principal.role, principal.user_id, asset.created_by, project.created_by):
+                    raise AuthorizationError("当前角色不能上传该素材的新版本", code="asset_write_forbidden")
+                if asset.status != "active" or project.status != "active":
+                    raise ConflictError("归档素材或项目不能上传新版本", code="asset_or_project_archived")
+                if kind != asset.kind:
+                    raise ValidationError(
+                        "新版本必须保持原素材类型", code="version_kind_mismatch",
+                        status_code=422, details={"expected": asset.kind, "actual": kind},
+                    )
+                duplicates = session.scalar(
+                    select(func.count()).select_from(WorkspaceAssetVersionModel).where(
+                        WorkspaceAssetVersionModel.tenant_id == principal.tenant_id,
+                        WorkspaceAssetVersionModel.sha256 == digest,
+                        WorkspaceAssetVersionModel.size_bytes == size,
+                        WorkspaceAssetVersionModel.object_key == object_key,
+                    )
+                ) or 0
+                normalized_name = (name or asset.name).strip()[:160]
+                if not normalized_name:
+                    normalized_name = asset.name
+                next_number = int(
+                    session.scalar(
+                        select(func.max(WorkspaceAssetVersionModel.version_number)).where(
+                            WorkspaceAssetVersionModel.asset_id == asset.id
+                        )
+                    ) or 0
+                ) + 1
+                version = WorkspaceAssetVersionModel(
+                    id=new_id(), tenant_id=principal.tenant_id, asset_id=asset.id,
+                    version_number=next_number, name=normalized_name, original_filename=base,
+                    media_type=mime, kind=kind, size_bytes=size, sha256=digest,
+                    object_key=object_key, media_metadata=metadata,
+                    created_by=principal.user_id, created_at=now,
+                )
+                session.add(version)
+                session.flush()
+                asset.name = normalized_name
+                asset.original_filename = base
+                asset.media_type = mime
+                asset.size_bytes = size
+                asset.sha256 = digest
+                asset.object_key = object_key
+                asset.media_metadata = metadata
+                asset.current_version_id = version.id
+                asset.updated_at = now
+                asset.version += 1
+                session.flush()
+                deduplicated = (not created_new_blob) or int(duplicates) > 0
+                append_outbox(
+                    session,
+                    new_event("AssetVersionUploaded", "WorkspaceAsset", asset.id, asset.version, principal.tenant_id,
+                              {"version_id": version.id, "version_number": next_number, "kind": kind,
+                               "size_bytes": size, "sha256": digest, "deduplicated": deduplicated}),
+                )
+                return {
+                    "asset": self._asset_dict(session, asset, now),
+                    "version": self._version_dict(session, asset, version, now),
+                    "deduplicated": deduplicated,
+                }
+        finally:
+            await upload.close()
+            self.storage.discard(temp_path)
+
+    def list_asset_versions(
+        self, principal: AuthContext, asset_id: str, limit: int, offset: int
+    ) -> Dict[str, Any]:
+        now = self._now()
+        with tenant_session(principal.tenant_id, principal.user_id) as session:
+            asset, _project = self._load_asset(session, principal, asset_id)
+            conditions = [
+                WorkspaceAssetVersionModel.asset_id == asset.id,
+                WorkspaceAssetVersionModel.tenant_id == principal.tenant_id,
+            ]
+            total = session.scalar(select(func.count()).select_from(WorkspaceAssetVersionModel).where(*conditions)) or 0
+            rows = list(
+                session.scalars(
+                    select(WorkspaceAssetVersionModel).where(*conditions)
+                    .order_by(WorkspaceAssetVersionModel.version_number.desc())
+                    .limit(limit).offset(offset)
+                )
+            )
+            return {
+                "items": [self._version_dict(session, asset, row, now) for row in rows],
+                "total": int(total), "limit": limit, "offset": offset,
+            }
+
+    def activate_asset_version(
+        self, principal: AuthContext, asset_id: str, version_id: str
+    ) -> Dict[str, Any]:
+        now = self._now()
+        with tenant_session(principal.tenant_id, principal.user_id) as session:
+            asset, project = self._load_asset(session, principal, asset_id, lock=True)
+            if not can_manage_asset(principal.role, principal.user_id, asset.created_by, project.created_by):
+                raise AuthorizationError("当前角色不能切换该素材版本", code="asset_write_forbidden")
+            if asset.status != "active" or project.status != "active":
+                raise ConflictError("归档素材或项目不能切换版本", code="asset_or_project_archived")
+            version = self._load_asset_version(session, asset, version_id)
+            if asset.current_version_id == version.id:
+                return self._asset_dict(session, asset, now)
+            asset.name = version.name
+            asset.original_filename = version.original_filename
+            asset.media_type = version.media_type
+            asset.kind = version.kind
+            asset.size_bytes = version.size_bytes
+            asset.sha256 = version.sha256
+            asset.object_key = version.object_key
+            asset.media_metadata = version.media_metadata
+            asset.current_version_id = version.id
+            asset.updated_at = now
+            asset.version += 1
+            session.flush()
+            append_outbox(
+                session,
+                new_event("AssetVersionActivated", "WorkspaceAsset", asset.id, asset.version, principal.tenant_id,
+                          {"version_id": version.id, "version_number": version.version_number,
+                           "object_mutated": False, "history_retained": True}),
+            )
+            return self._asset_dict(session, asset, now)
 
     def list_assets(
         self,
@@ -891,11 +1130,236 @@ class WorkspaceService:
             session.flush()
             return self._asset_dict(session, asset, now)
 
-    def asset_content(self, principal: AuthContext, asset_id: str) -> Tuple[Any, str, str]:
+    def asset_content(
+        self, principal: AuthContext, asset_id: str, version_id: Optional[str] = None
+    ) -> Tuple[Any, str, str, str, int]:
         with tenant_session(principal.tenant_id, principal.user_id) as session:
             asset, _project = self._load_asset(session, principal, asset_id)
-            path = self.storage.resolve(asset.object_key)
-            return path, asset.media_type, asset.original_filename
+            version = self._load_asset_version(session, asset, version_id)
+            path = self.storage.resolve(version.object_key)
+            return path, version.media_type, version.original_filename, version.sha256, version.size_bytes
+
+    # ---- video sources (M1.1) ----------------------------------------------
+    def _video_for_write(
+        self, session: Session, principal: AuthContext, video_id: str, *, lock: bool = False
+    ) -> Tuple[WorkspaceVideoModel, WorkspaceProjectModel]:
+        video = self._load_video(session, principal, video_id, lock=lock)
+        project = session.scalar(
+            select(WorkspaceProjectModel).where(WorkspaceProjectModel.id == video.project_id)
+        )
+        if project is None or not can_manage_project(principal.role, principal.user_id, project.created_by):
+            raise AuthorizationError("当前角色不能管理该视频来源", code="source_write_forbidden")
+        if video.status != "active" or project.status != "active":
+            raise ConflictError("归档视频或项目不能编辑来源", code="video_or_project_archived")
+        return video, project
+
+    def _load_source(
+        self, session: Session, principal: AuthContext, source_id: str, *, lock: bool = False
+    ) -> Tuple[VideoSourceModel, WorkspaceVideoModel, WorkspaceProjectModel]:
+        stmt = select(VideoSourceModel).where(
+            VideoSourceModel.id == source_id,
+            VideoSourceModel.tenant_id == principal.tenant_id,
+        )
+        if lock:
+            stmt = stmt.with_for_update()
+        source = session.scalar(stmt)
+        if source is None:
+            raise NotFoundError("视频来源不存在", code="video_source_not_found")
+        video, project = self._video_for_write(session, principal, source.video_id)
+        return source, video, project
+
+    def _source_dict(self, session: Session, source: VideoSourceModel) -> Dict[str, Any]:
+        version = session.scalar(
+            select(WorkspaceAssetVersionModel).where(
+                WorkspaceAssetVersionModel.id == source.asset_version_id,
+                WorkspaceAssetVersionModel.asset_id == source.asset_id,
+            )
+        )
+        if version is None:
+            raise NotFoundError("来源引用的素材版本不存在", code="asset_version_not_found")
+        return {
+            "id": source.id,
+            "video_id": source.video_id,
+            "asset_id": source.asset_id,
+            "asset_version_id": source.asset_version_id,
+            "role": source.role,
+            "sort_order": source.sort_order,
+            "created_by": source.created_by,
+            "created_at": _iso(source.created_at),
+            "asset_name": version.name,
+            "original_filename": version.original_filename,
+            "kind": version.kind,
+            "media_type": version.media_type,
+            "version_number": version.version_number,
+            "sha256": version.sha256,
+            "size_bytes": version.size_bytes,
+        }
+
+    def _resolve_source_version(
+        self, session: Session, principal: AuthContext, asset_id: str, version_id: Optional[str]
+    ) -> Tuple[WorkspaceAssetModel, WorkspaceAssetVersionModel]:
+        asset, project = self._load_asset(session, principal, asset_id)
+        if asset.status != "active" or project.status != "active":
+            raise ConflictError("归档素材或项目不能加入视频来源", code="asset_or_project_archived")
+        version = self._load_asset_version(session, asset, version_id)
+        return asset, version
+
+    def list_video_sources(
+        self, principal: AuthContext, video_id: str, limit: int, offset: int
+    ) -> Dict[str, Any]:
+        with tenant_session(principal.tenant_id, principal.user_id) as session:
+            self._load_video(session, principal, video_id)
+            conditions = [
+                VideoSourceModel.video_id == video_id,
+                VideoSourceModel.tenant_id == principal.tenant_id,
+            ]
+            total = session.scalar(select(func.count()).select_from(VideoSourceModel).where(*conditions)) or 0
+            rows = list(
+                session.scalars(
+                    select(VideoSourceModel).where(*conditions)
+                    .order_by(VideoSourceModel.sort_order.asc(), VideoSourceModel.created_at.asc(), VideoSourceModel.id.asc())
+                    .limit(limit).offset(offset)
+                )
+            )
+            return {
+                "items": [self._source_dict(session, row) for row in rows],
+                "total": int(total), "limit": limit, "offset": offset,
+            }
+
+    def add_video_source(
+        self, principal: AuthContext, video_id: str, *,
+        asset_id: str, role: str, asset_version_id: Optional[str] = None,
+        sort_order: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        now = self._now()
+        with tenant_session(principal.tenant_id, principal.user_id) as session:
+            video, _project = self._video_for_write(session, principal, video_id, lock=True)
+            _asset, version = self._resolve_source_version(session, principal, asset_id, asset_version_id)
+            validate_source_role_kind(role, version.kind)
+            duplicate = session.scalar(
+                select(func.count()).select_from(VideoSourceModel).where(
+                    VideoSourceModel.video_id == video.id,
+                    VideoSourceModel.asset_id == asset_id,
+                    VideoSourceModel.asset_version_id == version.id,
+                    VideoSourceModel.role == role,
+                )
+            ) or 0
+            if duplicate:
+                raise ConflictError("该素材版本已以此角色加入视频来源", code="video_source_duplicate")
+            if sort_order is not None and sort_order < 0:
+                raise ValidationError("来源排序值必须为非负整数", code="invalid_source_sort")
+            if sort_order is None:
+                current_max = session.scalar(
+                    select(func.max(VideoSourceModel.sort_order)).where(VideoSourceModel.video_id == video.id)
+                )
+                sort_order = (int(current_max) if current_max is not None else -1) + 1
+            else:
+                session.execute(
+                    sa_update(VideoSourceModel)
+                    .where(
+                        VideoSourceModel.video_id == video.id,
+                        VideoSourceModel.sort_order >= sort_order,
+                    )
+                    .values(sort_order=VideoSourceModel.sort_order + 1)
+                )
+            source = VideoSourceModel(
+                id=new_id(), tenant_id=principal.tenant_id, video_id=video.id,
+                asset_id=asset_id, asset_version_id=version.id, role=role,
+                sort_order=sort_order, created_by=principal.user_id, created_at=now,
+            )
+            session.add(source)
+            session.flush()
+            append_outbox(
+                session,
+                new_event("VideoSourceAdded", "VideoSource", source.id, 1, principal.tenant_id,
+                          {"video_id": video.id, "asset_id": asset_id, "asset_version_id": version.id,
+                           "role": role, "sort_order": sort_order}),
+            )
+            return self._source_dict(session, source)
+
+    def update_video_source(
+        self, principal: AuthContext, source_id: str, changes: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        with tenant_session(principal.tenant_id, principal.user_id) as session:
+            source, _video, _project = self._load_source(session, principal, source_id, lock=True)
+            role = str(changes.get("role", source.role))
+            version_id = changes.get("asset_version_id", source.asset_version_id)
+            if version_id != source.asset_version_id:
+                _asset, version = self._resolve_source_version(session, principal, source.asset_id, str(version_id))
+            else:
+                version = session.scalar(
+                    select(WorkspaceAssetVersionModel).where(
+                        WorkspaceAssetVersionModel.id == source.asset_version_id,
+                        WorkspaceAssetVersionModel.asset_id == source.asset_id,
+                        WorkspaceAssetVersionModel.tenant_id == source.tenant_id,
+                    )
+                )
+                if version is None:
+                    raise NotFoundError("来源引用的素材版本不存在", code="asset_version_not_found")
+            validate_source_role_kind(role, version.kind)
+            duplicate = session.scalar(
+                select(func.count()).select_from(VideoSourceModel).where(
+                    VideoSourceModel.video_id == source.video_id,
+                    VideoSourceModel.asset_id == source.asset_id,
+                    VideoSourceModel.asset_version_id == version.id,
+                    VideoSourceModel.role == role,
+                    VideoSourceModel.id != source.id,
+                )
+            ) or 0
+            if duplicate:
+                raise ConflictError("该素材版本已以此角色加入视频来源", code="video_source_duplicate")
+            source.role = role
+            source.asset_version_id = version.id
+            if "sort_order" in changes and changes["sort_order"] is not None:
+                sort_order = int(changes["sort_order"])
+                if sort_order < 0:
+                    raise ValidationError("来源排序值必须为非负整数", code="invalid_source_sort")
+                source.sort_order = sort_order
+            session.flush()
+            return self._source_dict(session, source)
+
+    def remove_video_source(self, principal: AuthContext, source_id: str) -> Dict[str, Any]:
+        with tenant_session(principal.tenant_id, principal.user_id) as session:
+            source, _video, _project = self._load_source(session, principal, source_id, lock=True)
+            result = self._source_dict(session, source)
+            video_id = source.video_id
+            session.delete(source)
+            session.flush()
+            remaining = list(
+                session.scalars(
+                    select(VideoSourceModel).where(VideoSourceModel.video_id == video_id)
+                    .order_by(VideoSourceModel.sort_order.asc(), VideoSourceModel.created_at.asc(), VideoSourceModel.id.asc())
+                )
+            )
+            for index, row in enumerate(remaining):
+                row.sort_order = index
+            session.flush()
+            return {"id": result["id"], "video_id": video_id, "removed": True}
+
+    def reorder_video_sources(
+        self, principal: AuthContext, video_id: str, source_ids: List[str]
+    ) -> List[Dict[str, Any]]:
+        with tenant_session(principal.tenant_id, principal.user_id) as session:
+            self._video_for_write(session, principal, video_id, lock=True)
+            rows = list(
+                session.scalars(
+                    select(VideoSourceModel).where(
+                        VideoSourceModel.video_id == video_id,
+                        VideoSourceModel.tenant_id == principal.tenant_id,
+                    ).order_by(VideoSourceModel.sort_order.asc(), VideoSourceModel.created_at.asc(), VideoSourceModel.id.asc())
+                )
+            )
+            current_ids = [row.id for row in rows]
+            if len(source_ids) != len(set(source_ids)) or set(source_ids) != set(current_ids):
+                raise ConflictError(
+                    "来源顺序必须完整包含该视频当前全部来源且无重复", code="source_order_mismatch",
+                    details={"expected_count": len(current_ids), "provided_count": len(source_ids)},
+                )
+            by_id = {row.id: row for row in rows}
+            for index, source_id in enumerate(source_ids):
+                by_id[source_id].sort_order = index
+            session.flush()
+            return [self._source_dict(session, by_id[source_id]) for source_id in source_ids]
 
     # ---- members -----------------------------------------------------------
     def list_members(self, principal: AuthContext) -> List[Dict[str, Any]]:

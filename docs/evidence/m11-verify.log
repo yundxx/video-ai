@@ -1,0 +1,137 @@
+== [1/12] services ==
+postgres=ok port=55432
+redis=ok port=56379
+== [2/12] legacy SQLite pytest (existing 3 tests) ==
+...                                                                      [100%]
+3 passed in 0.78s
+== [3/12] fresh SQLite Alembic upgrade 0004 -> downgrade 0003 -> upgrade head ==
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial, frozen baseline: create the original eighteen scaffold tables
+INFO  [alembic.runtime.migration] Running upgrade 0001_initial -> 0002_m0_tenancy_budget, M0 tenancy, RLS, budget guard, immutable ledger and outbox
+INFO  [alembic.runtime.migration] Running upgrade 0002_m0_tenancy_budget -> 0003_m1_workspace_rights, M1 tenant projects, videos, local assets, authorization grants and audit events
+INFO  [alembic.runtime.migration] Running upgrade 0003_m1_workspace_rights -> 0004_m1_1_asset_versions_sources, M1.1 immutable asset versions, version-bound grants and video sources
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade 0004_m1_1_asset_versions_sources -> 0003_m1_workspace_rights, M1.1 immutable asset versions, version-bound grants and video sources
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade 0003_m1_workspace_rights -> 0004_m1_1_asset_versions_sources, M1.1 immutable asset versions, version-bound grants and video sources
+== [4/12] fresh PostgreSQL test DB + Alembic upgrade head (0004) ==
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial, frozen baseline: create the original eighteen scaffold tables
+INFO  [alembic.runtime.migration] Running upgrade 0001_initial -> 0002_m0_tenancy_budget, M0 tenancy, RLS, budget guard, immutable ledger and outbox
+INFO  [alembic.runtime.migration] Running upgrade 0002_m0_tenancy_budget -> 0003_m1_workspace_rights, M1 tenant projects, videos, local assets, authorization grants and audit events
+INFO  [alembic.runtime.migration] Running upgrade 0003_m1_workspace_rights -> 0004_m1_1_asset_versions_sources, M1.1 immutable asset versions, version-bound grants and video sources
+== [5/12] M0 backend pytest regression ==
+............................................                             [100%]
+44 passed in 5.51s
+== [6/12] fresh PostgreSQL + M1 backend pytest regression ==
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial, frozen baseline: create the original eighteen scaffold tables
+INFO  [alembic.runtime.migration] Running upgrade 0001_initial -> 0002_m0_tenancy_budget, M0 tenancy, RLS, budget guard, immutable ledger and outbox
+INFO  [alembic.runtime.migration] Running upgrade 0002_m0_tenancy_budget -> 0003_m1_workspace_rights, M1 tenant projects, videos, local assets, authorization grants and audit events
+INFO  [alembic.runtime.migration] Running upgrade 0003_m1_workspace_rights -> 0004_m1_1_asset_versions_sources, M1.1 immutable asset versions, version-bound grants and video sources
+.............                                                            [100%]
+13 passed in 7.10s
+== [7/12] fresh PostgreSQL + M1.1 backend pytest (backfill/versions/rights/sources/Range/pagination/RLS) ==
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial, frozen baseline: create the original eighteen scaffold tables
+INFO  [alembic.runtime.migration] Running upgrade 0001_initial -> 0002_m0_tenancy_budget, M0 tenancy, RLS, budget guard, immutable ledger and outbox
+INFO  [alembic.runtime.migration] Running upgrade 0002_m0_tenancy_budget -> 0003_m1_workspace_rights, M1 tenant projects, videos, local assets, authorization grants and audit events
+INFO  [alembic.runtime.migration] Running upgrade 0003_m1_workspace_rights -> 0004_m1_1_asset_versions_sources, M1.1 immutable asset versions, version-bound grants and video sources
+.......                                                                  [100%]
+7 passed in 7.87s
+== [8/12] Swift build + self-checks + real XCTestCase suite ==
+Building for debugging...
+[0/10] Write sources
+[1/10] Write swift-version--1AB21518FC5DEDBE.txt
+[3/6] Compiling LiveBackendChecks LiveBackendChecks.swift
+[4/6] Emitting module LiveBackendChecks
+[4/7] Write Objects.LinkFileList
+[5/7] Linking LiveBackendChecks
+[6/7] Applying LiveBackendChecks
+Build complete! (9.28s)
+[0/1] Planning build
+Building for debugging...
+[0/3] Write swift-version--1AB21518FC5DEDBE.txt
+Build of product 'YunjianCoreChecks' complete! (0.15s)
+YunjianCoreChecks: all checks passed
+Test Suite 'All tests' started at 2026-12-21 21:23:02.328
+Test Suite 'bin.xctest' started at 2026-12-21 21:23:02.333
+Test Suite 'AppModelTests' started at 2026-12-21 21:23:02.333
+Test Case 'AppModelTests.testDesktopNavigationKeepsTenConfirmedDestinations' started at 2026-12-21 21:23:02.333
+Test Case 'AppModelTests.testDesktopNavigationKeepsTenConfirmedDestinations' passed (0.001 seconds)
+Test Case 'AppModelTests.testDefaultAPIConfigurationMatchesLocalBackendContract' started at 2026-12-21 21:23:02.334
+Test Case 'AppModelTests.testDefaultAPIConfigurationMatchesLocalBackendContract' passed (0.0 seconds)
+Test Case 'AppModelTests.testAPIConfigurationNormalizesPrefixSlashes' started at 2026-12-21 21:23:02.334
+Test Case 'AppModelTests.testAPIConfigurationNormalizesPrefixSlashes' passed (0.0 seconds)
+Test Case 'AppModelTests.testIntroPolicyIsOneLaunchAndRespectsReducedMotion' started at 2026-12-21 21:23:02.335
+Test Case 'AppModelTests.testIntroPolicyIsOneLaunchAndRespectsReducedMotion' passed (0.0 seconds)
+Test Case 'AppModelTests.testMoneyDisplayKeepsTwoDecimalYuanFromFen' started at 2026-12-21 21:23:02.335
+Test Case 'AppModelTests.testMoneyDisplayKeepsTwoDecimalYuanFromFen' passed (0.0 seconds)
+Test Case 'AppModelTests.testTaskPayloadMatchesLegacyBackendCreateSchema' started at 2026-12-21 21:23:02.335
+Test Case 'AppModelTests.testTaskPayloadMatchesLegacyBackendCreateSchema' passed (0.0 seconds)
+Test Case 'AppModelTests.testJSONValueRoundTripsNestedPayloads' started at 2026-12-21 21:23:02.335
+Test Case 'AppModelTests.testJSONValueRoundTripsNestedPayloads' passed (0.0 seconds)
+Test Case 'AppModelTests.testWorkspacePermissionsMatchConfirmedM1Matrix' started at 2026-12-21 21:23:02.336
+Test Case 'AppModelTests.testWorkspacePermissionsMatchConfirmedM1Matrix' passed (0.0 seconds)
+Test Case 'AppModelTests.testWorkspaceProjectVideoAssetAndGrantDTOsDecode' started at 2026-12-21 21:23:02.336
+Test Case 'AppModelTests.testWorkspaceProjectVideoAssetAndGrantDTOsDecode' passed (0.001 seconds)
+Test Case 'AppModelTests.testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear' started at 2026-12-21 21:23:02.336
+Test Case 'AppModelTests.testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear' passed (0.0 seconds)
+Test Case 'AppModelTests.testM11AssetVersionSourceDTOsAndVersionBoundGrantEncoding' started at 2026-12-21 21:23:02.337
+Test Case 'AppModelTests.testM11AssetVersionSourceDTOsAndVersionBoundGrantEncoding' passed (0.001 seconds)
+Test Suite 'AppModelTests' passed at 2026-12-21 21:23:02.337
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.004 (0.004) seconds
+Test Suite 'bin.xctest' passed at 2026-12-21 21:23:02.337
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.004 (0.004) seconds
+Test Suite 'All tests' passed at 2026-12-21 21:23:02.337
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.004 (0.004) seconds
+== [9/12] Chromium intro regression ==
+{
+  "status": "passed",
+  "completed": {
+    "finished": true,
+    "reason": "timer_complete",
+    "elapsedMs": 7802,
+    "durationMs": 7800
+  },
+  "reducedMotion": {
+    "finished": true,
+    "reason": "reduced_motion",
+    "elapsedMs": 0,
+    "durationMs": 7800
+  },
+  "pointerSkip": {
+    "finished": true,
+    "reason": "pointer_skip",
+    "elapsedMs": 37,
+    "durationMs": 7800
+  },
+  "missingThreeReason": "error",
+  "localOnlyRequests": true,
+  "screenshots": [
+    "docs/evidence/m0-intro-galaxy.png",
+    "docs/evidence/m0-intro-quantum-core.png"
+  ]
+}
+== [10/12] real WKWebView intro bridge regression ==
+[0/1] Planning build
+Building for debugging...
+[0/3] Write swift-version--1AB21518FC5DEDBE.txt
+Build of product 'WKIntroProbe' complete! (0.20s)
+{"engine":"WKWebView","reason":"timer_complete","wallSeconds":8.784,"dom":{"text":"","canvas":1,"interactive":0,"error":null}}
+== [11/12] packaged .app build + ad-hoc codesign ==
+app=/Users/Admin/Desktop/video/client/.build/arm64-apple-macosx/debug/CloudCut AI.app
+codesign=ok
+== [12/12] live Swift client <-> FastAPI/PostgreSQL/Redis (M0 + M1 + M1.1) ==
+[0/1] Planning build
+Building for debugging...
+[0/3] Write swift-version--1AB21518FC5DEDBE.txt
+Build of product 'LiveBackendChecks' complete! (0.15s)
+{"base":"http:\/\/127.0.0.1:8000","budget_limit_fen":800,"logout":true,"m1":{"assets":2,"deduplicated":true,"first_video_budget_fen":1000,"grant_status":"revoked","members":1,"overview_projects":2,"project":"Swift M1 实联 da51ae80","second_video_budget_fen":800,"videos":2},"m11":{"asset_versions":2,"cancelled_upload_observed":true,"historical_version_reactivated":true,"pagination_distinct_pages":true,"pagination_total":2,"range_bytes":16,"range_status":206,"source_role_updated":"visual","upload_progress_callbacks":1,"version_bound_grants":true,"version_upload_progress_callbacks":1,"video_sources_remaining":1},"registered_owner":true,"stages":19,"status":"passed","system":{"chromium":"available","database":"ok","ffmpeg":"available","redis":"ok"},"tenant_limit_roundtrip":[1000,800,1000],"unknown_rate":"rate_not_found"}
+M11_VERIFY_OK

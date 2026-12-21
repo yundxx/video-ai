@@ -137,6 +137,8 @@ public struct AssetDTO: Codable, Equatable, Identifiable, Sendable {
     public let createdAt: String
     public let updatedAt: String
     public let version: Int
+    public let currentVersionId: String?
+    public let currentVersionNumber: Int?
     public let activeAuthorizationCount: Int
     public let expiringAuthorizationCount: Int
     public let authorizationState: String
@@ -154,6 +156,39 @@ public struct AssetUploadDTO: Codable, Equatable, Sendable {
     public let deduplicated: Bool
 }
 
+public struct AssetVersionDTO: Codable, Equatable, Identifiable, Sendable {
+    public let id: String
+    public let assetId: String
+    public let versionNumber: Int
+    public let name: String
+    public let originalFilename: String
+    public let mediaType: String
+    public let kind: String
+    public let sizeBytes: Int
+    public let sha256: String
+    public let objectKey: String
+    public let mediaMetadata: [String: JSONValue]
+    public let createdBy: String
+    public let createdAt: String
+    public let isCurrent: Bool
+    public let activeAuthorizationCount: Int
+    public let expiringAuthorizationCount: Int
+    public let authorizationState: String
+}
+
+public struct AssetVersionListDTO: Codable, Equatable, Sendable {
+    public let items: [AssetVersionDTO]
+    public let total: Int
+    public let limit: Int
+    public let offset: Int
+}
+
+public struct AssetVersionUploadDTO: Codable, Equatable, Sendable {
+    public let asset: AssetDTO
+    public let version: AssetVersionDTO
+    public let deduplicated: Bool
+}
+
 public struct AssetUpdateRequest: Encodable, Sendable {
     public let name: String?
     public let videoId: String?
@@ -162,6 +197,8 @@ public struct AssetUpdateRequest: Encodable, Sendable {
 public struct AuthorizationGrantDTO: Codable, Equatable, Identifiable, Sendable {
     public let id: String
     public let assetId: String
+    public let assetVersionId: String?
+    public let versionNumber: Int?
     public let subjectType: String
     public let subjectName: String
     public let scopes: [String]
@@ -187,6 +224,7 @@ public struct AuthorizationCreateRequest: Encodable, Sendable {
     public let validUntil: String?
     public let evidenceRef: String
     public let notes: String
+    public let assetVersionId: String?
 
     public init(
         subjectType: String,
@@ -204,6 +242,27 @@ public struct AuthorizationCreateRequest: Encodable, Sendable {
         self.validUntil = validUntil
         self.evidenceRef = evidenceRef
         self.notes = notes
+        self.assetVersionId = nil
+    }
+
+    public init(
+        subjectType: String,
+        subjectName: String,
+        scopes: [String],
+        validFrom: String?,
+        validUntil: String?,
+        evidenceRef: String,
+        notes: String,
+        assetVersionId: String?
+    ) {
+        self.subjectType = subjectType
+        self.subjectName = subjectName
+        self.scopes = scopes
+        self.validFrom = validFrom
+        self.validUntil = validUntil
+        self.evidenceRef = evidenceRef
+        self.notes = notes
+        self.assetVersionId = assetVersionId
     }
 }
 
@@ -224,6 +283,65 @@ public struct MemberDTO: Codable, Equatable, Identifiable, Sendable {
 
 public struct MemberRoleUpdateRequest: Encodable, Sendable {
     public let role: String
+}
+
+public struct VideoSourceDTO: Codable, Equatable, Identifiable, Sendable {
+    public let id: String
+    public let videoId: String
+    public let assetId: String
+    public let assetVersionId: String
+    public let role: String
+    public let sortOrder: Int
+    public let createdBy: String
+    public let createdAt: String
+    public let assetName: String
+    public let originalFilename: String
+    public let kind: String
+    public let mediaType: String
+    public let versionNumber: Int
+    public let sha256: String
+    public let sizeBytes: Int
+}
+
+public struct VideoSourceListDTO: Codable, Equatable, Sendable {
+    public let items: [VideoSourceDTO]
+    public let total: Int
+    public let limit: Int
+    public let offset: Int
+}
+
+public struct VideoSourceCreateRequest: Encodable, Sendable {
+    public let assetId: String
+    public let assetVersionId: String?
+    public let role: String
+    public let sortOrder: Int?
+    public init(assetId: String, assetVersionId: String? = nil, role: String, sortOrder: Int? = nil) {
+        self.assetId = assetId
+        self.assetVersionId = assetVersionId
+        self.role = role
+        self.sortOrder = sortOrder
+    }
+}
+
+public struct VideoSourceUpdateRequest: Encodable, Sendable {
+    public let role: String?
+    public let assetVersionId: String?
+    public let sortOrder: Int?
+}
+
+public struct VideoSourceReorderRequest: Encodable, Sendable {
+    public let sourceIds: [String]
+}
+
+public struct VideoSourceRemoveDTO: Codable, Equatable, Sendable {
+    public let id: String
+    public let videoId: String
+    public let removed: Bool
+}
+
+public struct AuthenticatedMedia: Equatable, Sendable {
+    public let url: URL
+    public let headers: [String: String]
 }
 
 public enum AuthorizationLabels {
@@ -253,6 +371,16 @@ public enum AuthorizationLabels {
         case "voice": "音色/配音"
         case "asset": "素材版权"
         case "other": "其他"
+        default: value
+        }
+    }
+
+    public static func sourceRole(_ value: String) -> String {
+        switch value {
+        case "visual": "画面"
+        case "voiceover": "配音"
+        case "music": "音乐"
+        case "reference": "参考"
         default: value
         }
     }

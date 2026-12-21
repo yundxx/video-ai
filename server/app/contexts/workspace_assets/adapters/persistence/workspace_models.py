@@ -103,3 +103,64 @@ class WorkspaceAssetModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    current_version_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+
+
+class WorkspaceAssetVersionModel(Base):
+    """Immutable media snapshot. Updates/deletes are rejected by a database trigger."""
+
+    __tablename__ = "workspace_asset_versions"
+    __table_args__ = (
+        CheckConstraint("version_number >= 1", name="ck_workspace_asset_versions_number"),
+        CheckConstraint("kind IN ('video','audio','image')", name="ck_workspace_asset_versions_kind"),
+        CheckConstraint("size_bytes > 0", name="ck_workspace_asset_versions_size"),
+        UniqueConstraint("asset_id", "version_number", name="uq_workspace_asset_versions_number"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True, nullable=False)
+    asset_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_assets.id"), index=True, nullable=False
+    )
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    media_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    object_key: Mapped[str] = mapped_column(String(500), nullable=False)
+    media_metadata: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class VideoSourceModel(Base):
+    __tablename__ = "video_sources"
+    __table_args__ = (
+        CheckConstraint(
+            "role IN ('visual','voiceover','music','reference')",
+            name="ck_video_sources_role",
+        ),
+        CheckConstraint("sort_order >= 0", name="ck_video_sources_sort"),
+        UniqueConstraint(
+            "video_id", "asset_id", "asset_version_id", "role",
+            name="uq_video_sources_video_asset_version_role",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True, nullable=False)
+    video_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_videos.id"), index=True, nullable=False
+    )
+    asset_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_assets.id"), index=True, nullable=False
+    )
+    asset_version_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_asset_versions.id"), index=True, nullable=False
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

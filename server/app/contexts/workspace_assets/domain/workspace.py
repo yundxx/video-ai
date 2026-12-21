@@ -18,6 +18,7 @@ ALLOWED_MEDIA_EXTENSIONS = {
     ".webp": ("image", "image/webp"),
 }
 ALLOWED_ASPECT_RATIOS = frozenset({"9:16", "16:9", "1:1"})
+VIDEO_SOURCE_ROLES = frozenset({"visual", "voiceover", "music", "reference"})
 
 
 def sanitize_upload_filename(filename: str) -> str:
@@ -100,3 +101,25 @@ def can_manage_members(role: str) -> bool:
 
 def can_assign_owner(role: str) -> bool:
     return role == "owner"
+
+
+def validate_source_role_kind(role: str, kind: str) -> str:
+    if role not in VIDEO_SOURCE_ROLES:
+        raise ValidationError(
+            "来源角色仅支持 visual、voiceover、music、reference",
+            code="invalid_source_role", details={"allowed": sorted(VIDEO_SOURCE_ROLES)},
+        )
+    allowed = {
+        "visual": {"video", "image"},
+        "voiceover": {"audio"},
+        "music": {"audio"},
+        "reference": {"video", "audio", "image"},
+    }
+    if kind not in allowed[role]:
+        raise ValidationError(
+            "素材类型与来源角色不匹配",
+            code="source_role_kind_mismatch",
+            status_code=422,
+            details={"role": role, "kind": kind, "allowed_kinds": sorted(allowed[role])},
+        )
+    return role

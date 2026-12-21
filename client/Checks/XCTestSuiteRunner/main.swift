@@ -14,7 +14,8 @@ extension AppModelTests {
             ("testJSONValueRoundTripsNestedPayloads", testJSONValueRoundTripsNestedPayloads),
             ("testWorkspacePermissionsMatchConfirmedM1Matrix", testWorkspacePermissionsMatchConfirmedM1Matrix),
             ("testWorkspaceProjectVideoAssetAndGrantDTOsDecode", testWorkspaceProjectVideoAssetAndGrantDTOsDecode),
-            ("testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear", testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear)
+            ("testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear", testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear),
+            ("testM11AssetVersionSourceDTOsAndVersionBoundGrantEncoding", testM11AssetVersionSourceDTOsAndVersionBoundGrantEncoding)
         ]
     }
 }
