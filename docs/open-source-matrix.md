@@ -2,19 +2,19 @@
 
 ## 核验结论
 
-以下信息来自本轮 GitHub API 核查结果。`license=null` 或 SPDX `NOASSERTION` 只表示 API 没有可直接采信的许可证结论，接入前须人工核验仓库、子目录、模型权重和依赖许可证。此类项目只做外部适配，不复制源码。`mdldm-maitian-publisher` 已标记 `archived=true`，只允许冻结版本的只读适配和替代方案评估。
+以下信息来自固定仓库快照、GitHub API 和指定源码文件的不同证据源。`license=null`/`NOASSERTION`/README 与 LICENSE 不一致时分字段记录；`archived=false` 只表示相应 API 快照状态，不代表活跃维护。`mdldm-maitian-publisher` 的 `archived=true` 是之前 API 快照值；本次当前状态未重新确认，须重新核验后再更新。
 
 | 核心项目 | GitHub 语言 | API 许可证 | 状态 | 接入边界 |
 | --- | --- | --- | --- | --- |
-| `guozhi-video-breakdown` | Shell | MIT | active（以核验快照为准） | 独立命令适配器；输入视频 URI，输出拆解 JSON |
-| `taishang-laojun` | Markdown | Other / SPDX `NOASSERTION` | 人工核验 | HTTP 或 CLI 外部适配；许可证闸门通过前不复制源码 |
-| `VoxCPM2/VoxCPM` | Python | Apache-2.0 | active（以核验快照为准） | 独立模型服务；音频通过 URI 或对象存储交接 |
-| `digital-human-workbench` | Go | `null` | 人工核验 | 外部服务适配；不引入其 Go 源码或模块 |
-| `LongCat-Video-Avatar/LongCat-Video` | Python | MIT | active（以核验快照为准） | 独立推理服务；模型权重和 GPU 依赖单独隔离 |
-| `ClipForge` | TypeScript | AGPL-3.0 | active（以核验快照为准） | 独立服务边界；经许可证闸门后才允许部署和网络集成 |
-| `SeeCut` | JavaScript | `null` | 人工核验 | 外部适配；只传递素材清单和渲染结果 |
-| `mdldm-maitian` | C | MIT | active（以核验快照为准） | 发布管理适配器；平台凭据在 accounts/secret_ref 中隔离 |
-| `mdldm-maitian-publisher` | JavaScript | Apache-2.0 | archived=true | 冻结版本只读适配；安排替代实现和迁移窗口 |
+| `guozhi-video-breakdown` | Shell/Agent Skill | MIT（GitHub API 与固定源码快照） | `archived=false`（API 快照）；活跃维护不由此推断 | 独立命令适配器；输入视频 URI，输出拆解 JSON |
+| `taishang-laojun` | Markdown/Python CLI | API Other/NOASSERTION；根 LICENSE/manifest 显示 CC BY-NC 4.0 | `archived=false`（API 快照） | HTTP 或 CLI 外部适配；许可差异待审批 |
+| `VoxCPM2/VoxCPM` | Python | Apache-2.0（GitHub API 与固定源码快照） | `archived=false`（API 快照）；活跃维护不由此推断 | 独立模型服务；音频通过 URI 或对象存储交接 |
+| `digital-human-workbench` | Go/MyGo 桌面端 | API `null`；未发现 LICENSE | `archived=false`（API 快照） | 外部服务/进程适配；未过许可闸门不复制源码 |
+| `LongCat-Video-Avatar/LongCat-Video` | Python/Torch | 根 LICENSE MIT；API metadata 部分受限 | 当前归档/活跃状态未独立确认 | 独立推理服务；模型权重和 GPU 依赖单独隔离 |
+| `ClipForge` | TypeScript/Next.js/Electron | AGPL-3.0（固定 SHA 的 LICENSE） | `archived=false`（API 快照） | 独立服务边界属部署设计；AGPL 义务仍须审查 |
+| `SeeCut` | Skill/Node/Python CLI | API license `null`；`main` 分支 LICENSE 路径记录 PolyForm Noncommercial 1.0.0，HEAD 未固定 | 最新 HEAD/归档状态未确认 | 仅本地技术审计；商业集成 pending，固定 SHA/Licence Digest 待复核 |
+| `mdldm-maitian` | Node CLI/daemon/loopback panel | 固定 SHA 根 LICENSE 与 package 声明 MIT；API 元数据受限 | archived 状态未独立确认 | 本地发布管理 adapter；平台凭据保持本机/secret_ref 边界 |
+| `mdldm-maitian-publisher` | Manifest V3 Chrome extension | 固定 SHA 根 LICENSE Apache-2.0；README 另有 MIT 表述 | 旧 API 快照 `archived=true`；当前状态待复核 | 冻结/只读适配评估；记录来源快照，不称本次复核状态已确认 |
 
 ## 运行时依赖隔离
 
@@ -31,7 +31,7 @@
 | FFmpeg / PyAV | 系统 FFmpeg、按需 PyAV | `render` | 本地执行进程 | FFmpeg 子进程限定在 ClipForge/SeeCut adapter；API 不导入媒体编解码库 |
 | 模型运行时（PyTorch、CUDA） | 按项目锁定 | `model-*` | 模型服务进程 | 每个模型单独镜像和 CUDA 约束；不与 API venv 合并 |
 
-推荐 profile 目录：`web`、`data`、`queue-celery`、`queue-temporal`、`s3`、`render`、`model-voxcpm`、`model-longcat`。部署时只安装实际 profile，避免 CUDA、FFmpeg、Celery 与 API 依赖在同一环境中产生版本冲突。
+推荐的 profile 目录规划：`web`、`data`、`queue-celery`、`queue-temporal`、`s3`、`render`、`model-voxcpm`、`model-longcat`。当前 `s3` 只是设计预留；构建/部署清单须跳过它，直到实际 adapter、凭据校验与契约测试完成。部署时只安装实际 profile，避免 CUDA、FFmpeg、Celery 与 API 依赖在同一环境中产生版本冲突。
 
 ## 许可证闸门
 
