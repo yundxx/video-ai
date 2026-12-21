@@ -5,10 +5,10 @@
 ## M2 进行中（IN PROGRESS / BLOCKED，非验收完成）
 
 - 后端已实现并测试：`0005_m2_workflow` 11表强制 RLS；N01–N19 版本化工作流定义、四审核门禁、独立 PostgreSQL worker 租约/fencing/重试/取消、退回新不可变 revision、零金额预算授权、四 scope 版本授权硬门禁；真实 FFmpeg 草片/成片、多轨混音/ducking/淡入淡出、GIF/WebP/WAV/MP3 与批量 MP4 变体；Python 隔离节点、回环 HTTP、静态循环、有界 Map、输出条件与 on_failure 恢复分支；发布计划、不可变包、Dry-run 回执。
-- 本机真实能力：Apple Vision 的 N11 人脸/显著性/OCR、focus crop 与前景实例蒙版，真实 `image_matte` 在 N12 经 FFmpeg `maskedmerge` 换底；Apple AVSpeech N06 本地中文语音合成进入成片音轨。免费本机平替：N03 使用用户 transcript/脚本按画面时长比例生成并烧录字幕（不做 ASR）；N04 中文模板+关键词文案（非神经 LLM）；N19 本地启发式 Dry-run 策略。运行回执明确标注 `free_local_alternative`、`not_used_free_alternative`，不冒充第三方模型。
+- **最终质量口径（撤销此前平替）**：自制脚本字幕、模板文案、启发式策略及 Apple AVSpeech/Vision 均不满足“开源社区验证并大量测试后使用”。默认 worker 已将 N03/N04/N06/N11/N19 直接 `StageBlocked`，当前准入第三方平替为0，不产出接受结果；历史 Apple/自制实现仅保留在提交历史/不可达旧分支，不得引用为可用能力。候选 sherpa-onnx + 官方开源模型等仍需权重、许可证、阈值和压力/质量测试，见 [准入政策](docs/20261221-M2开源平替准入政策与候选清单.md)。
 - 原生 Swift：工作流启动/运行/N01–N19任务、任务中心、审核台、发布计划/包/Dry-run 回执、草稿可视画布（拖拽位置、门禁/重试、保存/发布）、成片下载 SHA 校验/NSSavePanel（已真实点击保存并归档校验副本）、草稿重开修复；已保存真实 GUI 截帧与导出 MP4 证据。
-- 自动化：`server/scripts/m2_backend_verify.sh` 的真实输出为 M0 44、M1 13、M1.1 7、M2 14 passed、XCTest 12 tests 0 failures；脚本明确输出 PARTIAL，不是最终 M2 验收。
-- 用户收缩后的边界：不再下载中文 VITS/Whisper/扩散/LLM 大权重，不要求 VPN，不要求用户授予额外语音权限；onnxruntime/sherpa 运行时已安装但未用于推理。N03 不是语音识别，N04/N19 不是神经生成；本地生成式图/视频与神经修复增强未实现，完整高阶专业时间线、原生图新增节点/拖线、子流程引用、Map 并行、实时预览仍未完成，故不能宣称完整 M2 最终验收。
+- 自动化状态：撤销准入后最新 M2 实跑 `5 passed, 10 skipped in 2.57s`；旧 Apple/自制平替测试被显式标记 `LEGACY_UNAPPROVED` 跳过，不再算通过。此前 `14 passed` 是已撤销口径的历史结果，不能作为当前门禁；其余阶段级端到端测试在准入开源适配通过前不可恢复为通过。
+- 资源边界：不要求 VPN、不要求用户额外授权；onnxruntime/sherpa 运行时已安装但未用于推理，模型权重仍未就绪。完整高阶专业时间线、原生图新增节点/拖线、子流程引用、Map 并行、实时预览仍未完成，M2 不能最终验收、不进入 M3。
 
 ## 已完成：M1.1 素材版本 / VideoSource / 流式体验
 

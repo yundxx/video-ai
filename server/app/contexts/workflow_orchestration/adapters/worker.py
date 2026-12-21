@@ -278,6 +278,18 @@ class WorkflowWorker:
             return self._run_http_node(node, data), None, "loopback_http"
         code = data["stage_code"]
         run_input = data["input_json"].get("run_input", {})
+        # Quality gate after user correction: homemade templates/heuristics and Apple system
+        # frameworks are NOT accepted substitutes. Keep old branches unreachable until an
+        # upstream open-source model/version passes provenance + evaluation admission.
+        quarantined = {
+            "N03": "community_oss_asr_or_subtitle_adapter_not_admitted",
+            "N04": "community_oss_copywriting_model_not_admitted",
+            "N06": "community_oss_tts_model_not_admitted",
+            "N11": "community_oss_editing_model_not_admitted",
+            "N19": "community_oss_strategy_model_not_admitted",
+        }
+        if code in quarantined:
+            raise StageBlocked(quarantined[code] + ": no upstream-validated open-source adapter has passed the acceptance suite")
         if code == "N01":
             return {"summary": run_input, "engine": "user_input"}, None, "local_input"
         if code == "N02":

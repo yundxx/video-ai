@@ -17,4 +17,4 @@ done
 echo "== Swift build + XCTest =="
 (cd client && swift build --disable-sandbox)
 client/scripts/run_xctest_clt.sh
-echo "M2_BACKEND_PARTIAL_VERIFY_OK (not final M2 acceptance)"
+echo "M2_ORCHESTRATION_REGRESSION_ONLY (OSS model adapters blocked; skipped legacy substitutes are NOT passes; not final M2 acceptance)"

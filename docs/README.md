@@ -38,6 +38,7 @@
 - [M2 阻塞交付说明（非最终验收）](20261221-M2阻塞交付说明.md)
 - [M2 收尾报告：BLOCKED 检查点，不是验收通过](20261221-M2收尾报告.md)
 - [M2 免费本机平替收尾说明（N03/N04/N19；不需要梯子或用户操作）](20261221-M2免费平替收尾说明.md)
+- [M2 开源平替准入政策与候选清单（最终口径：自制/Apple平替已撤下）](20261221-M2开源平替准入政策与候选清单.md)
 - [M2 后端部分门禁日志（PARTIAL，不是最终验收）](evidence/m2-backend-partial-verify.log)
 - [M2 XCTest（12 tests, 0 failures）](evidence/m2-xctest.log)
 - M2 原生截帧：`evidence/m2-native-*.webp`（工作流、运行详情、任务中心、发布列表/详情、草稿编排画布）
