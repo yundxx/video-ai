@@ -16,9 +16,9 @@
     .page-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.feature-tile{padding:15px}.feature-tile h3{font-size:11px;margin:0 0 7px}.feature-tile p{font-size:9px;line-height:1.6;color:var(--muted);margin:0 0 14px}.feature-symbol{width:32px;height:32px;background:#edf5ff;border-radius:10px;display:grid;place-items:center;color:#3984df;margin-bottom:12px}.section-intro{padding:16px 18px;background:linear-gradient(110deg,#eaf4ff,#f7fbff);border:1px solid #dcecff;border-radius:13px;margin-bottom:14px}.section-intro strong{font-size:12px}.section-intro p{font-size:10px;line-height:1.6;color:#65809f;margin:6px 0 0}.subnav{display:flex;gap:6px;margin:10px 0 15px;flex-wrap:wrap}.subnav button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;font-size:9px;color:#62758f}.subnav button.active{background:#edf5ff;border-color:#cfe2fb;color:#2469d3}.toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,20px);padding:10px 14px;color:#fff;background:#17345d;border-radius:10px;box-shadow:0 8px 28px #17345d33;opacity:0;transition:.2s;z-index:40;font-size:10px;pointer-events:none}.toast.show{opacity:1;transform:translate(-50%,0)}.modal-backdrop{position:fixed;inset:0;background:#17284070;display:grid;place-items:center;z-index:50;padding:20px}.modal{background:#fff;border-radius:16px;padding:20px;width:min(440px,100%);box-shadow:0 22px 60px #17345d40}.modal h2{font-size:15px;margin:0}.modal p{font-size:10px;color:var(--muted);line-height:1.6}.modal label{display:block;font-size:9px;color:#60748e;font-weight:700;margin:12px 0 5px}.modal input,.modal select{width:100%;height:37px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:#fcfdff}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     @media(max-width:1050px){.app{grid-template-columns:205px 1fr}.sidebar{padding-left:10px;padding-right:10px}.content{padding:23px 20px}.topbar{padding:0 20px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-grid,.lower-grid{grid-template-columns:1fr}.project-row{grid-template-columns:minmax(0,1.2fr) .7fr .7fr auto}.project-row .optional{display:none}}
     @media(max-width:680px){.app{display:block}.sidebar{min-height:auto;padding:8px 10px;border-right:0;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:9;display:block}.brand{padding:0 3px 8px}.brand-mark{height:30px;width:30px}.brand-sub{display:none}.nav-label,.side-bottom{display:none}.nav{flex-direction:row;overflow-x:auto;scrollbar-width:none}.nav button{white-space:nowrap;padding:8px 10px;font-size:10px}.nav button .count{display:none}.topbar{position:relative;height:50px;padding:0 14px}.search{width:min(45vw,230px)}.content{padding:19px 13px 36px}.page-head{align-items:flex-start;flex-wrap:wrap}.page-head .spacer{display:none}.page-head .primary{margin-left:auto}.page-head h1{font-size:20px}.metrics{gap:8px}.metric{min-height:90px;padding:11px}.metric-value{font-size:20px}.stage-list{grid-template-columns:repeat(2,minmax(0,1fr))}.project-row{grid-template-columns:minmax(0,1fr) auto}.project-row .optional{display:none}.project-row .row-meta:nth-child(2),.project-row .row-meta:nth-child(3){display:none}.page-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    .intro{position:fixed;inset:0;z-index:1000;display:block;overflow:hidden;background:radial-gradient(ellipse at 50% 46%,#0a1930 0%,#030812 56%,#010307 100%);opacity:1;visibility:visible;transition:opacity .72s ease,visibility .72s ease}.intro.closed{opacity:0;visibility:hidden;pointer-events:none}.intro canvas{position:absolute;inset:0;display:block;width:100%;height:100%;outline:0}body.intro-playing{overflow:hidden}
+    .intro{position:fixed;inset:0;z-index:1000;display:block;overflow:hidden;background:radial-gradient(ellipse at 50% 46%,#08152b 0%,#02060f 56%,#010207 100%);opacity:1;visibility:visible;transition:opacity .72s ease,visibility .72s ease}.intro.closed{opacity:0;visibility:hidden;pointer-events:none}.intro canvas{position:absolute;inset:0;display:block;width:100%;height:100%;outline:0}body.intro-playing{overflow:hidden}
     @media(prefers-reduced-motion:reduce){.intro{transition:opacity .12s linear,visibility .12s linear}}
-    .intro{position:fixed;inset:0;z-index:1000;display:block;overflow:hidden;background:radial-gradient(ellipse at 50% 46%,#0a1930 0%,#030812 56%,#010307 100%);opacity:1;visibility:visible;transition:opacity .72s ease,visibility .72s ease}.intro.closed{opacity:0;visibility:hidden;pointer-events:none}.intro canvas{position:absolute;inset:0;display:block;width:100%;height:100%;outline:0}body.intro-playing{overflow:hidden}
+    .intro{position:fixed;inset:0;z-index:1000;display:block;overflow:hidden;background:radial-gradient(ellipse at 50% 46%,#08152b 0%,#02060f 56%,#010207 100%);opacity:1;visibility:visible;transition:opacity .72s ease,visibility .72s ease}.intro.closed{opacity:0;visibility:hidden;pointer-events:none}.intro canvas{position:absolute;inset:0;display:block;width:100%;height:100%;outline:0}body.intro-playing{overflow:hidden}
     @media(prefers-reduced-motion:reduce){.intro{transition:opacity .12s linear,visibility .12s linear}}
   </style>
 </head>
@@ -117,9 +117,9 @@
     const introParams=new URLSearchParams(location.search);
     const introReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const introCanvas=document.querySelector('#introCanvas');
-    const INTRO_DURATION=7.4;
-    let introDone=false,introElapsed=0,introRAF=0,introTick=null,introRenderer=null,introMaterial=null,introGeometry=null,introResizeHandler=null,introFitZ=10.6;
-    let introCamera=null,introGroup=null,introPixelScale=1;
+    const INTRO_DURATION=7.8;
+    let introDone=false,introElapsed=0,introRAF=0,introTick=null,introRenderer=null,introMaterial=null,introGeometry=null,introResizeHandler=null,introFitZ=11.7;
+    let introCamera=null,introGroup=null;
     const introPointer={x:0,y:0,sx:0,sy:0};
     const clampIntro=v=>Math.max(0,Math.min(1,v));
     const easeIntro=v=>{v=clampIntro(v);return 1-Math.pow(1-v,3)};
@@ -148,67 +148,79 @@
         introRenderer=new THREE.WebGLRenderer({canvas:introCanvas,antialias:false,alpha:false,powerPreference:'high-performance'});
         introRenderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.65));
         introRenderer.outputColorSpace=THREE.SRGBColorSpace;
-        introRenderer.setClearColor(0x020711,1);
-        const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(48,1,.1,100),group=new THREE.Group();
+        introRenderer.setClearColor(0x020611,1);
+        const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(48,1,.1,110),group=new THREE.Group();
         introCamera=camera;introGroup=group;scene.add(group);
-        const COUNT=32768,seed=20261221;
-        let state=seed;const rnd=()=>{state=(state+0x6D2B79F5)|0;let t=Math.imul(state^(state>>>15),1|state);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
-        const scatter=new Float32Array(COUNT*3),cloud=new Float32Array(COUNT*3),play=new Float32Array(COUNT*3),randomSeed=new Float32Array(COUNT*3),sizes=new Float32Array(COUNT);
-        const lobes=[[-3.7,.1,0,2.55,2.05,1.15],[-1.4,1.35,0,2.9,2.65,1.3],[1.75,1.05,0,3.25,2.85,1.35],[3.95,.05,0,2.4,2.05,1.15],[.15,-.85,0,4.15,1.8,1.1]];
-        const weights=[1.05,1.25,1.45,1.05,1.3],totalWeight=weights.reduce((a,b)=>a+b,0);
-        const A=[-3.4,4.0],B=[-3.4,-4.0],C=[5.2,0];
+        const COUNT=36864,seed=20261221;let state=seed;
+        const rnd=()=>{state=(state+0x6D2B79F5)|0;let t=Math.imul(state^(state>>>15),1|state);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
+        const scatter=new Float32Array(COUNT*3),vortex=new Float32Array(COUNT*3),core=new Float32Array(COUNT*3),randomSeed=new Float32Array(COUNT*3),sizes=new Float32Array(COUNT);
+        const rotateXYZ=(x,y,z,rx,ry,rz)=>{let c=Math.cos(rx),s=Math.sin(rx);[y,z]=[y*c-z*s,y*s+z*c];c=Math.cos(ry);s=Math.sin(ry);[x,z]=[x*c+z*s,-x*s+z*c];c=Math.cos(rz);s=Math.sin(rz);[x,y]=[x*c-y*s,x*s+y*c];return[x,y,z]};
+        const arms=5,golden=Math.PI*(3-Math.sqrt(5));
+        const outerEnd=Math.floor(COUNT*.54),innerEnd=outerEnd+Math.floor(COUNT*.10),ringEnd=innerEnd+Math.floor(COUNT*.22);
+        const ringDefs=[{R:4.35,tube:.075,rx:1.20,ry:.20,rz:.26},{R:4.72,tube:.10,rx:.48,ry:1.30,rz:-.28},{R:4.05,tube:.055,rx:-1.02,ry:.72,rz:.45}];
         for(let i=0;i<COUNT;i++){
           const k=i*3;
-          scatter[k]=(rnd()-.5)*31;scatter[k+1]=(rnd()-.5)*19;scatter[k+2]=-11+rnd()*19;
+          scatter[k]=(rnd()-.5)*36;scatter[k+1]=(rnd()-.5)*22;scatter[k+2]=-14+rnd()*24;
           randomSeed[k]=rnd();randomSeed[k+1]=rnd();randomSeed[k+2]=rnd();
-          let pick=rnd()*totalWeight,lobe=lobes[lobes.length-1];
-          for(let j=0;j<lobes.length;j++){pick-=weights[j];if(pick<=0){lobe=lobes[j];break}}
-          const theta=rnd()*Math.PI*2,u=rnd()*2-1,st=Math.sqrt(1-u*u);
-          const shell=rnd()<.12?Math.pow(rnd(),.34):.88+rnd()*.17;
-          cloud[k]=lobe[0]+st*Math.cos(theta)*lobe[3]*shell;
-          cloud[k+1]=lobe[1]+st*Math.sin(theta)*lobe[4]*shell;
-          cloud[k+2]=lobe[2]+u*lobe[5]*shell;
-          let px,py,pz;
-          if(rnd()<.22){const edge=Math.floor(rnd()*3),t=rnd(),p0=edge===0?A:edge===1?B:C,p1=edge===0?B:edge===1?C:A;px=p0[0]+(p1[0]-p0[0])*t+(rnd()-.5)*.16;py=p0[1]+(p1[1]-p0[1])*t+(rnd()-.5)*.16;pz=(rnd()-.5)*1.42}
-          else{const s=Math.sqrt(rnd()),t=rnd(),a=1-s,b=s*(1-t),c=s*t;px=A[0]*a+B[0]*b+C[0]*c;py=A[1]*a+B[1]*b+C[1]*c;pz=(rnd()-.5)*1.3}
-          play[k]=px;play[k+1]=py;play[k+2]=pz;
-          let sz=.024+rnd()*.037;if(i%211===0)sz=.083+rnd()*.08;sizes[i]=sz;
+          let sz=.023+rnd()*.035;if(i%197===0)sz=.078+rnd()*.085;sizes[i]=sz;
+          // 过渡形态：五旋臂星系，中央是紧密核球
+          if(rnd()<.22){const rr=Math.pow(rnd(),1.65)*1.45,th=rnd()*Math.PI*2,ph=Math.acos(2*rnd()-1);vortex[k]=rr*Math.sin(ph)*Math.cos(th);vortex[k+1]=rr*Math.sin(ph)*Math.sin(th)*.62;vortex[k+2]=rr*Math.cos(ph)*.72}
+          else{const arm=i%arms,t=Math.pow(rnd(),.62),radius=.42+t*5.75,angle=arm*Math.PI*2/arms+radius*.76+(rnd()-.5)*.3,spread=(1-t)*.34+.055;vortex[k]=Math.cos(angle)*radius+(rnd()-.5)*spread*2;vortex[k+1]=Math.sin(angle)*radius*.57+(rnd()-.5)*spread*1.3;vortex[k+2]=(rnd()-.5)*(.5+.7*(1-t))+Math.sin(angle*2)*.12}
+          // 终态：AI 量子核心——三层轨道环 + 神经球壳 + 内聚变核心 + 螺旋能量丝
+          let x=0,y=0,z=0;
+          if(i<outerEnd){
+            const j=i+.5, yy=1-2*j/outerEnd, rr=Math.sqrt(Math.max(0,1-yy*yy)),th=j*golden,rad=3.12+(rnd()-.5)*.12;
+            x=Math.cos(th)*rr*rad;y=yy*rad;z=Math.sin(th)*rr*rad;
+          }else if(i<innerEnd){
+            const rr=Math.pow(rnd(),1/3)*1.62,th=rnd()*Math.PI*2,ph=Math.acos(2*rnd()-1);
+            x=rr*Math.sin(ph)*Math.cos(th);y=rr*Math.cos(ph);z=rr*Math.sin(ph)*Math.sin(th);
+          }else if(i<ringEnd){
+            const ring=ringDefs[(i-innerEnd)%3],theta=rnd()*Math.PI*2,phi=rnd()*Math.PI*2,rho=ring.tube*Math.pow(rnd(),.55),major=ring.R+rho*Math.cos(phi);
+            [x,y,z]=rotateXYZ(major*Math.cos(theta),major*Math.sin(theta),rho*Math.sin(phi),ring.rx,ring.ry,ring.rz);
+          }else{
+            const arm=i%6,t=rnd(),theta=arm*Math.PI/3+t*8.4,rad=1.76+Math.pow(t,.82)*3.48,yy=(t-.5)*1.9,sp=(1-t)*.13+.02;
+            [x,y,z]=rotateXYZ(Math.cos(theta)*rad+(rnd()-.5)*sp,Math.sin(theta)*rad+(rnd()-.5)*sp,yy+rnd()*.08,.17,.22,.15);
+          }
+          core[k]=x;core[k+1]=y;core[k+2]=z;
         }
         introGeometry=new THREE.BufferGeometry();
         introGeometry.setAttribute('position',new THREE.BufferAttribute(scatter,3));
-        introGeometry.setAttribute('aCloud',new THREE.BufferAttribute(cloud,3));introGeometry.setAttribute('aPlay',new THREE.BufferAttribute(play,3));
+        introGeometry.setAttribute('aVortex',new THREE.BufferAttribute(vortex,3));introGeometry.setAttribute('aCore',new THREE.BufferAttribute(core,3));
         introGeometry.setAttribute('aSeed',new THREE.BufferAttribute(randomSeed,3));introGeometry.setAttribute('aSize',new THREE.BufferAttribute(sizes,1));
         introMaterial=new THREE.ShaderMaterial({
           transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
           uniforms:{uTime:{value:0},uPixelScale:{value:1},uFade:{value:1}},
           vertexShader:`
             uniform float uTime;uniform float uPixelScale;
-            attribute vec3 aCloud;attribute vec3 aPlay;attribute vec3 aSeed;attribute float aSize;
-            varying float vAlpha;varying float vMix;
+            attribute vec3 aVortex;attribute vec3 aCore;attribute vec3 aSeed;attribute float aSize;
+            varying float vAlpha;varying float vMix;varying float vTone;
             float easeOut(float x){x=clamp(x,0.,1.);return 1.-pow(1.-x,3.);}
             void main(){
-              float pc=easeOut(clamp((uTime-(0.35+aSeed.x*0.85))/1.75,0.,1.));
-              float pp=easeOut(clamp((uTime-(3.15+aSeed.y*0.5))/1.5,0.,1.));
-              vec3 p=mix(position,aCloud,pc);p=mix(p,aPlay,pp);
-              float s1=sin(pc*3.14159265),s2=sin(pp*3.14159265);
-              float ang=(s1*.95+s2*.65)*(aSeed.z-.5)*2.2;float ca=cos(ang),sa=sin(ang);
+              float pv=easeOut(clamp((uTime-(0.35+aSeed.x*0.7))/1.55,0.,1.));
+              float pc=easeOut(clamp((uTime-(2.55+aSeed.y*0.5))/1.6,0.,1.));
+              vec3 p=mix(position,aVortex,pv);p=mix(p,aCore,pc);
+              float s1=sin(pv*3.14159265),s2=sin(pc*3.14159265);
+              float ang=s1*(.65+.75*aSeed.z)+s2*(1.25*(aSeed.z-.5));float ca=cos(ang),sa=sin(ang);
               p.xy=mat2(ca,-sa,sa,ca)*p.xy;
-              p.z+=(s1*1.5+s2*.85)*sin(aSeed.x*6.283+uTime*1.25);
-              float drift=.02+.05*s1+.03*s2;
+              p.z+=(s1*1.4+s2*1.0)*sin(aSeed.x*6.283+uTime*1.25);
+              float drift=.018+.045*s1+.035*s2;
               p+=vec3(sin(uTime*.7+aSeed.y*12.),cos(uTime*.6+aSeed.z*11.),sin(uTime*.5+aSeed.x*9.))*drift;
+              float rad=length(p),wave=exp(-pow((rad-mod(uTime*2.1,6.0)+.4)*1.15,2.));
+              p+=normalize(p+vec3(.0001))*(sin(uTime*2.1+aSeed.x*6.283)*.052*pc);
               vec4 mv=modelViewMatrix*vec4(p,1.);
-              float tw=.68+.32*sin(uTime*(1.1+aSeed.z*2.7)+aSeed.x*6.283);
-              gl_PointSize=clamp(aSize*uPixelScale/max(.8,-mv.z)*(.82+.28*tw),1.,22.);
-              vAlpha=tw*(.42+.55*pc);vMix=aSeed.y;gl_Position=projectionMatrix*mv;
+              float tw=.64+.36*sin(uTime*(1.15+aSeed.z*3.0)+aSeed.x*6.283);
+              gl_PointSize=clamp(aSize*uPixelScale/max(.8,-mv.z)*(.80+.25*tw)*(1.+wave*.9*pc),1.,30.);
+              vAlpha=tw*(.38+.62*pv)*(1.+wave*.8*pc);vMix=aSeed.y;vTone=aSeed.z;gl_Position=projectionMatrix*mv;
             }`,
           fragmentShader:`
-            uniform float uFade;varying float vAlpha;varying float vMix;
+            uniform float uFade;varying float vAlpha;varying float vMix;varying float vTone;
             void main(){
               vec2 p=gl_PointCoord-.5;float d=length(p)*2.;if(d>1.)discard;
-              float core=1.-smoothstep(0.,.48,d);float halo=pow(max(0.,1.-d),2.4);
-              float a=(core*.95+halo*.25)*vAlpha*uFade;
-              vec3 blue=vec3(.30,.65,1.);vec3 white=vec3(.94,.97,1.);
-              vec3 col=mix(blue,white,.68+vMix*.28);
+              float core=1.-smoothstep(0.,.47,d);float halo=pow(max(0.,1.-d),2.3);
+              float a=(core*.96+halo*.27)*vAlpha*uFade;
+              vec3 blue=vec3(.16,.56,1.),violet=vec3(.58,.40,1.),white=vec3(.95,.98,1.);
+              vec3 accent=mix(blue,violet,clamp(vTone*1.25-.12,0.,1.));
+              vec3 col=mix(accent,white,.45+.4*vMix);
               gl_FragColor=vec4(col,a);
             }`
         });
@@ -217,24 +229,22 @@
         introResizeHandler=()=>{
           if(!introRenderer)return;const w=innerWidth,h=innerHeight;introRenderer.setSize(w,h,false);
           camera.aspect=w/h;camera.updateProjectionMatrix();
-          introPixelScale=introRenderer.domElement.height/(2*tanHalf);
-          introMaterial.uniforms.uPixelScale.value=introPixelScale;
-          introFitZ=Math.max(10.2,13.6/(2*tanHalf*Math.max(.3,w/h)),9.0/(2*tanHalf));
+          introMaterial.uniforms.uPixelScale.value=introRenderer.domElement.height/(2*tanHalf);
+          introFitZ=Math.max(11.2,13.6/(2*tanHalf*Math.max(.3,w/h)),10.4/(2*tanHalf));
         };
         introResizeHandler();window.addEventListener('resize',introResizeHandler,{passive:true});
-        const dark=new THREE.Color(0x020711),light=new THREE.Color(0xf3f8ff),bg=new THREE.Color();let last=0;
+        const dark=new THREE.Color(0x020611),light=new THREE.Color(0xf3f8ff),bg=new THREE.Color();let last=0;
         function frame(now){
           introTick=frame;if(introDone||document.hidden)return;introRAF=requestAnimationFrame(frame);
           if(!last)last=now;const delta=Math.min((now-last)/1000,.05);last=now;introElapsed+=delta;const t=introElapsed;
-          introMaterial.uniforms.uTime.value=t;
-          const fadeOut=1-easeIntro((t-6.3)/1.05);introMaterial.uniforms.uFade.value=fadeOut;
-          const whiteOut=easeIntro((t-6.3)/1.15);bg.copy(dark).lerp(light,whiteOut);introRenderer.setClearColor(bg,1);
+          introMaterial.uniforms.uTime.value=t;introMaterial.uniforms.uFade.value=1-easeIntro((t-6.3)/1.05);
+          const whiteOut=easeIntro((t-6.3)/1.2);bg.copy(dark).lerp(light,whiteOut);introRenderer.setClearColor(bg,1);
           introPointer.sx+=(introPointer.x-introPointer.sx)*.055;introPointer.sy+=(introPointer.y-introPointer.sy)*.055;
-          group.rotation.y=introPointer.sx*.25+Math.sin(t*.34)*.105;group.rotation.x=-introPointer.sy*.16+Math.sin(t*.27)*.045;
-          camera.position.z=introFitZ+(1-easeIntro(t/5.3))*4.3;
+          group.rotation.y=introPointer.sx*.24+Math.sin(t*.26)*.075+Math.max(0,t-2.4)*.105;
+          group.rotation.x=-introPointer.sy*.15+Math.sin(t*.21)*.04;
+          camera.position.z=introFitZ+(1-easeIntro(t/5.3))*4.6;
           camera.position.x=introPointer.sx*.42+Math.sin(t*.24)*.16;camera.position.y=-introPointer.sy*.28+Math.sin(t*.21)*.10;
-          camera.lookAt(0,0,0);
-          introRenderer.render(scene,camera);
+          camera.lookAt(0,0,0);introRenderer.render(scene,camera);
           if(t>=INTRO_DURATION)enterWorkbench();
         }
         introRAF=requestAnimationFrame(frame);
