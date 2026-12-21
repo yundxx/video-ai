@@ -1,0 +1,3081 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-motion="live" data-motion-capable="true">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>云剪 AI · 智能短视频生产系统架构全景图</title>
+
+<script>
+(function(){
+  try{
+    const p=new URLSearchParams(location.search);
+    const t=p.get("theme")||localStorage.getItem("video-arch-theme");
+    if(t==="dark"||t==="light"){
+      document.documentElement.dataset.theme=t;
+    }
+    if(p.get("embed")==="1"){
+      document.documentElement.dataset.embed="true";
+    }
+    if(p.get("present")==="1"){
+      document.documentElement.dataset.present="true";
+    }
+  }catch(e){}
+})();
+</script>
+
+<style>
+:root{
+  --bg:#f4f5f7;
+  --paper:#ffffff;
+  --grid:#e2e7ee;
+  --text:#111827;
+  --muted:#64748b;
+  --line:#64748b;
+  --border:#e2e8f0;
+  --hover:#f1f5f9;
+  --active:#e8f3ff;
+  --accent:#2563eb;
+  --toolbar:rgba(255,255,255,.95);
+
+  --front:#0891b2;
+  --front-bg:#e0f5f9;
+
+  --back:#339966;
+  --back-bg:#e1f3e9;
+
+  --db:#7c3aed;
+  --db-bg:#ede9fe;
+
+  --cloud:#d97706;
+  --cloud-bg:#fdf1dc;
+
+  --risk:#e11d48;
+  --risk-bg:#fce8ed;
+
+  --bus:#ea580c;
+  --bus-bg:#fcecdf;
+
+  --ext:#64748b;
+  --ext-bg:#e9edf2;
+
+  --shadow:0 6px 20px rgba(15,23,42,.08);
+}
+
+[data-theme="dark"]{
+  --bg:#020617;
+  --paper:#0b1120;
+  --grid:#223047;
+  --text:#f8fafc;
+  --muted:#94a3b8;
+  --line:#94a3b8;
+  --border:#263449;
+  --hover:#162238;
+  --active:#172d4b;
+  --accent:#60a5fa;
+  --toolbar:rgba(15,23,42,.96);
+
+  --front:#22d3ee;
+  --front-bg:#0a3040;
+
+  --back:#34d399;
+  --back-bg:#103a30;
+
+  --db:#a78bfa;
+  --db-bg:#2c2050;
+
+  --cloud:#fbbf24;
+  --cloud-bg:#3d301b;
+
+  --risk:#fb7185;
+  --risk-bg:#421e30;
+
+  --bus:#fb923c;
+  --bus-bg:#42281d;
+
+  --ext:#94a3b8;
+  --ext-bg:#1e293b;
+
+  --shadow:0 6px 22px rgba(0,0,0,.25);
+}
+
+*{
+  box-sizing:border-box;
+}
+
+body{
+  margin:0;
+  height:100dvh;
+  overflow:hidden;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Inter,"PingFang SC","Microsoft YaHei",
+  system-ui,sans-serif;
+}
+
+button,input{
+  font:inherit;
+}
+
+button{
+  cursor:pointer;
+  border:1px solid var(--border);
+  background:var(--paper);
+  color:var(--text);
+  border-radius:9px;
+  padding:9px 13px;
+  transition:.16s;
+  white-space:nowrap;
+}
+
+button:hover{
+  background:var(--hover);
+  color:var(--accent);
+}
+
+button.active{
+  background:var(--active);
+  color:var(--accent);
+  border-color:var(--accent);
+}
+
+header{
+  display:flex;
+  height:68px;
+  align-items:center;
+  gap:14px;
+  padding:0 20px;
+  background:var(--paper);
+  border-bottom:1px solid var(--border);
+  position:relative;
+  z-index:10;
+}
+
+.logo{
+  width:37px;
+  height:37px;
+  border-radius:11px;
+  display:grid;
+  place-items:center;
+  background:linear-gradient(135deg,#2563eb,#7c3aed);
+  color:white;
+  font-size:23px;
+}
+
+.brand{
+  font-weight:750;
+  font-size:18px;
+  white-space:nowrap;
+}
+
+.header-sub{
+  color:var(--muted);
+  font-size:13px;
+  border-left:1px solid var(--border);
+  padding-left:15px;
+}
+
+.spacer{
+  flex:1;
+}
+
+#search{
+  width:190px;
+  background:var(--bg);
+  border:1px solid var(--border);
+  padding:10px 13px;
+  border-radius:9px;
+  color:var(--text);
+  outline:none;
+}
+
+#search:focus{
+  border-color:var(--accent);
+}
+
+.layout{
+  height:calc(100dvh - 68px);
+  display:flex;
+}
+
+aside{
+  width:226px;
+  flex-shrink:0;
+  overflow:auto;
+  border-right:1px solid var(--border);
+  background:var(--paper);
+  padding:15px 12px;
+}
+
+aside.closed{
+  display:none;
+}
+
+.group{
+  font-size:11px;
+  font-weight:700;
+  color:var(--muted);
+  margin:18px 12px 9px;
+  letter-spacing:1.5px;
+}
+
+.nav-item{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  width:100%;
+  padding:11px 12px;
+  margin:3px 0;
+  font-size:13px;
+  border:1px solid transparent;
+  background:transparent;
+  text-align:left;
+}
+
+.nav-item.selected{
+  color:var(--accent);
+  background:var(--active);
+  font-weight:650;
+}
+
+.nav-num{
+  font:12px "JetBrains Mono",monospace;
+  opacity:.75;
+}
+
+.side-footer{
+  margin:22px 5px;
+  padding:14px;
+  background:var(--bg);
+  border-radius:10px;
+  color:var(--muted);
+  font-size:12px;
+  line-height:2;
+}
+
+main{
+  flex:1;
+  min-width:0;
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  padding:14px;
+}
+
+.intro{
+  padding:6px 8px 15px;
+  display:flex;
+  gap:15px;
+  justify-content:space-between;
+  align-items:center;
+}
+
+.intro h1{
+  margin:0 0 6px;
+  font-size:21px;
+  letter-spacing:.3px;
+}
+
+.intro p{
+  margin:0;
+  font-size:13px;
+  line-height:1.6;
+  color:var(--muted);
+}
+
+.badge{
+  font-size:11px;
+  border-radius:7px;
+  background:var(--back-bg);
+  color:var(--back);
+  padding:7px 12px;
+  border:1px solid var(--back);
+  white-space:nowrap;
+}
+
+#canvas{
+  flex:1;
+  min-height:0;
+  overflow:hidden;
+  position:relative;
+  border:1px solid var(--border);
+  border-radius:16px;
+  background-color:var(--paper);
+  background-image:radial-gradient(
+    circle,var(--grid) 1.25px,transparent 1.4px
+  );
+  background-size:26px 26px;
+  cursor:grab;
+  touch-action:none;
+}
+
+#canvas.dragging{
+  cursor:grabbing;
+}
+
+#graph{
+  position:absolute;
+  left:0;
+  top:0;
+  transform-origin:0 0;
+  overflow:visible;
+  user-select:none;
+}
+
+#graph .node{
+  cursor:pointer;
+  transition:opacity .18s;
+}
+
+#graph .node:hover .box{
+  stroke-width:3;
+}
+
+#graph .node.selected .box{
+  stroke-width:3.5;
+  filter:drop-shadow(0 0 7px rgba(59,130,246,.32));
+}
+
+.legend{
+  position:absolute;
+  left:16px;
+  top:15px;
+  z-index:3;
+  display:flex;
+  flex-wrap:wrap;
+  gap:13px;
+  padding:10px 14px;
+  border-radius:10px;
+  border:1px solid var(--border);
+  background:var(--toolbar);
+  backdrop-filter:blur(12px);
+  box-shadow:var(--shadow);
+  font-size:11px;
+  color:var(--muted);
+  max-width:calc(100% - 32px);
+}
+
+.legend span{
+  display:flex;
+  align-items:center;
+  gap:5px;
+}
+
+.dot{
+  width:9px;
+  height:9px;
+  border-radius:3px;
+  display:inline-block;
+}
+
+.tools{
+  display:flex;
+  align-items:center;
+  gap:4px;
+  position:absolute;
+  right:20px;
+  bottom:20px;
+  border-radius:15px;
+  background:var(--toolbar);
+  border:1px solid var(--border);
+  padding:8px;
+  box-shadow:var(--shadow);
+  backdrop-filter:blur(12px);
+  z-index:5;
+}
+
+.tools button{
+  border:0;
+  background:transparent;
+  font-size:13px;
+  color:var(--muted);
+  padding:9px 11px;
+}
+
+.tools button:hover,
+.tools button.active{
+  background:var(--hover);
+  color:var(--accent);
+}
+
+.divider{
+  height:21px;
+  width:1px;
+  background:var(--border);
+  margin:0 3px;
+}
+
+#zoomText{
+  min-width:62px;
+  text-align:center;
+  font:13px "JetBrains Mono",monospace;
+  color:var(--muted);
+}
+
+#status{
+  position:absolute;
+  bottom:20px;
+  left:20px;
+  color:var(--muted);
+  background:var(--toolbar);
+  padding:8px 12px;
+  border:1px solid var(--border);
+  border-radius:9px;
+  font-size:11px;
+  pointer-events:none;
+}
+
+#detail{
+  display:none;
+  position:absolute;
+  right:15px;
+  top:15px;
+  width:310px;
+  max-width:calc(100% - 30px);
+  max-height:calc(100% - 105px);
+  overflow:auto;
+  padding:20px;
+  z-index:8;
+  background:var(--toolbar);
+  border:1px solid var(--border);
+  border-radius:15px;
+  box-shadow:var(--shadow);
+  backdrop-filter:blur(15px);
+  cursor:default;
+}
+
+#detail.open{
+  display:block;
+}
+
+#detail h2{
+  font-size:17px;
+  margin:12px 0;
+  overflow-wrap:anywhere;
+}
+
+#detail p{
+  font-size:13px;
+  line-height:1.8;
+  color:var(--muted);
+  overflow-wrap:anywhere;
+}
+
+#detail h4{
+  font-size:12px;
+  margin:17px 0 4px;
+  color:var(--accent);
+}
+
+#detail a{
+  display:inline-block;
+  color:var(--accent);
+  font-size:13px;
+  margin-top:10px;
+}
+
+#closeDetail{
+  float:right;
+  font-size:17px;
+  padding:3px 9px;
+}
+
+#searchResults{
+  display:none;
+  position:absolute;
+  z-index:20;
+  top:57px;
+  right:170px;
+  width:320px;
+  max-height:380px;
+  overflow:auto;
+  border-radius:12px;
+  background:var(--paper);
+  border:1px solid var(--border);
+  box-shadow:var(--shadow);
+  padding:7px;
+}
+
+#searchResults button{
+  display:block;
+  width:100%;
+  border:0;
+  text-align:left;
+  white-space:normal;
+  font-size:13px;
+}
+
+#searchResults small{
+  display:block;
+  color:var(--muted);
+  margin-top:4px;
+}
+
+#toast{
+  display:none;
+  position:fixed;
+  bottom:95px;
+  left:50%;
+  transform:translateX(-50%);
+  color:white;
+  background:#172033;
+  padding:12px 22px;
+  border-radius:12px;
+  font-size:13px;
+  z-index:100;
+}
+
+[data-embed="true"] header,
+[data-embed="true"] aside,
+[data-embed="true"] .intro,
+[data-present="true"] aside{
+  display:none;
+}
+
+[data-embed="true"] .layout{
+  height:100dvh;
+}
+
+[data-embed="true"] main{
+  padding:0;
+}
+
+@media(max-width:900px){
+  aside{
+    position:absolute;
+    top:68px;
+    left:0;
+    bottom:0;
+    z-index:12;
+    box-shadow:var(--shadow);
+  }
+  .header-sub,.badge,#status{
+    display:none;
+  }
+  header{
+    padding:0 10px;
+    gap:7px;
+  }
+  #search{
+    width:120px;
+  }
+  .tools{
+    right:8px;
+    bottom:8px;
+    max-width:calc(100% - 16px);
+    overflow:auto;
+  }
+  main{
+    padding:8px;
+  }
+  .legend{
+    font-size:10px;
+    gap:8px;
+  }
+  .intro h1{
+    font-size:17px;
+  }
+  #searchResults{
+    left:10px;
+    right:10px;
+    width:auto;
+  }
+}
+
+@media(max-width:580px){
+  .brand,.logo,#pngBtn{
+    display:none;
+  }
+  .tools button{
+    padding:8px;
+  }
+  header button{
+    padding:8px;
+  }
+  .intro p{
+    font-size:11px;
+  }
+}
+
+/* ===== 动效系统（移植自 archify Motion Governor 规范） ===== */
+
+/* 头部呼吸点：Live 状态指示 */
+.pulse-dot{
+  flex:none;
+  width:10px;
+  height:10px;
+  background:var(--back);
+  border-radius:50%;
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--back) 16%,transparent);
+  animation:none;
+}
+
+html[data-motion-capable="true"][data-motion="live"] .pulse-dot{
+  animation:pulse 2s infinite;
+}
+
+@keyframes pulse{
+  0%,100%{opacity:1}
+  50%{opacity:.5}
+}
+
+/* 图例雷达点：信号扩散 */
+.radar-dot{
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--accent);
+  box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 52%,transparent);
+  animation:none;
+}
+
+html[data-motion="live"] .radar-dot{
+  animation:archify-radar-live 2.4s ease-out infinite;
+}
+
+@keyframes archify-radar-live{
+  0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 52%,transparent)}
+  55%,100%{box-shadow:0 0 0 6px transparent}
+}
+
+/* 视图载入信号扫描：一道斜向光束掠过画布（每次渲染触发一次） */
+#canvas.scan::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:4;
+  pointer-events:none;
+  background:linear-gradient(115deg,transparent 28%,
+    color-mix(in srgb,var(--accent) 8%,transparent) 48%,transparent 68%);
+  transform:translateX(-70%);
+  animation:archify-signal-scan 4.8s ease-in-out 1 both;
+}
+
+@keyframes archify-signal-scan{
+  0%,18%{opacity:1;transform:translateX(-70%)}
+  70%{opacity:1;transform:translateX(70%)}
+  100%{opacity:0;transform:translateX(70%)}
+}
+
+/* 相机平滑过渡：默认轻微跟手，程序化移动走缓动曲线，拖拽即时 */
+#graph{
+  transition:transform .18s ease;
+}
+
+#canvas.is-camera-moving #graph{
+  transition:transform .42s cubic-bezier(.22,1,.36,1);
+}
+
+#canvas.dragging #graph{
+  transition:none;
+}
+
+html[data-motion="still"] #graph{
+  transition:none!important;
+}
+
+/* 节点入场：错峰淡入，每视图一次 */
+html[data-motion="live"] #graph .node{
+  animation:archify-node-enter .55s cubic-bezier(.22,1,.36,1) backwards;
+  animation-delay:calc(var(--step,0)*45ms);
+}
+
+@keyframes archify-node-enter{
+  from{opacity:0}
+  to{opacity:1}
+}
+
+/* 节点辉光：彗星抵达节点时呼吸发光（关键帧由调度器生成） */
+html[data-motion="live"] #graph .node .box{
+  animation:var(--flow-node-name,none) var(--flow-cycle,6.4s) linear infinite;
+}
+
+/* 边中继彗星流：wake / glow / tail / head / ripple 多层合成 */
+#graph .ambient-edge-flow{
+  fill:none;
+  stroke:var(--accent);
+  stroke-linecap:round;
+  pointer-events:none;
+  display:none;
+}
+
+html[data-motion="live"] #graph .ambient-edge-flow{
+  display:inline;
+  animation-name:var(--flow-name,none);
+  animation-duration:var(--flow-cycle,6.4s);
+  animation-timing-function:linear;
+  animation-iteration-count:infinite;
+  animation-delay:var(--flow-delay,0s);
+  animation-fill-mode:backwards;
+}
+
+.ambient-flow-wake{
+  --flow-peak:.3;
+  stroke-width:3.2;
+  stroke-dasharray:var(--flow-dasharray,none);
+}
+
+.ambient-flow-glow{
+  --flow-peak:.5;
+  stroke-width:9;
+  stroke-dasharray:var(--flow-dash,12px) calc(var(--flow-len,0px) - var(--flow-dash,12px));
+  filter:blur(2.5px);
+}
+
+.ambient-flow-tail{
+  --flow-peak:.42;
+  stroke-width:2.4;
+  stroke-dasharray:var(--flow-dasharray,var(--flow-dash,20px) calc(var(--flow-len,0px) - var(--flow-dash,20px)));
+}
+
+.ambient-flow-head{
+  --flow-peak:.95;
+  stroke:color-mix(in srgb,var(--accent) 40%,white);
+  stroke-width:2.6;
+  stroke-dasharray:var(--flow-dash,6px) calc(var(--flow-len,0px) - var(--flow-dash,6px));
+}
+
+.ambient-flow-ripple{
+  --flow-peak:.65;
+  stroke:color-mix(in srgb,var(--accent) 55%,white);
+  stroke-width:2;
+  fill:none;
+}
+
+/* 浅色主题：靠饱和度而非光晕表达，混合向墨色 */
+[data-theme="light"] .ambient-flow-head{
+  stroke:color-mix(in srgb,var(--accent) 55%,black);
+}
+
+[data-theme="light"] .ambient-flow-ripple{
+  stroke:color-mix(in srgb,var(--accent) 65%,black);
+}
+
+/* 静态与降级：Motion Governor 统一关闭所有装饰动效 */
+html[data-motion="still"] .pulse-dot,
+html[data-motion="still"] .radar-dot,
+html[data-motion="still"] #canvas.scan::before,
+html[data-motion="still"] #graph .node,
+html[data-motion="still"] #graph .node .box,
+html[data-motion="still"] #graph .ambient-edge-flow{
+  animation:none!important;
+}
+
+html[data-motion="still"] #canvas.scan::before{
+  opacity:0;
+}
+
+html[data-motion="still"] #graph .ambient-edge-flow{
+  display:none!important;
+}
+
+@media (prefers-reduced-motion:reduce){
+  .pulse-dot,.radar-dot,#canvas.scan::before,
+  #graph .node,#graph .node .box,#graph .ambient-edge-flow{
+    animation:none!important;
+  }
+  #canvas.scan::before{opacity:0}
+  #graph .ambient-edge-flow{display:none!important}
+  #graph{transition:none!important}
+}
+
+@media print{
+  #graph .ambient-edge-flow{display:none!important;animation:none!important}
+  #graph .node,#graph .node .box{animation:none!important}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <button id="menuBtn" title="展开或收起目录">☰</button>
+  <div class="logo">◈</div>
+  <div class="brand">云剪 AI</div>
+  <span class="pulse-dot" title="动效运行中"></span>
+  <div class="header-sub">智能短视频生产与运营系统</div>
+  <div class="spacer"></div>
+  <input id="search" placeholder="搜索节点 / 项目…" autocomplete="off">
+  <div id="searchResults"></div>
+  <button id="themeBtn">◐ 主题</button>
+  <button id="svgBtn">↓ SVG</button>
+  <button id="pngBtn">↓ PNG</button>
+  <button id="fullBtn" title="全屏">⛶</button>
+</header>
+
+<div class="layout">
+  <aside id="sidebar">
+    <div id="nav"></div>
+    <div class="side-footer">
+      <b>ARCHITECTURE · 1.0</b><br>
+      14 个系统视图<br>
+      9 个核心开源项目<br>
+      19 个工作流阶段<br>
+      18 张核心业务表<br><br>
+      云端优先 · 本地辅助<br>
+      OSS 统一资产管理
+    </div>
+  </aside>
+
+  <main>
+    <div class="intro">
+      <div>
+        <h1 id="viewTitle"></h1>
+        <p id="viewDesc"></p>
+      </div>
+      <div class="badge">架构规划 · DESIGN</div>
+    </div>
+
+    <div id="canvas">
+      <svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg>
+
+      <div class="legend">
+        <span><i class="dot" style="background:var(--front)"></i>前端入口</span>
+        <span><i class="dot" style="background:var(--back)"></i>业务服务</span>
+        <span><i class="dot" style="background:var(--db)"></i>数据存储</span>
+        <span><i class="dot" style="background:var(--cloud)"></i>AI / 云端</span>
+        <span><i class="dot" style="background:var(--risk)"></i>审核控制</span>
+        <span><i class="dot" style="background:var(--bus)"></i>本地执行</span>
+        <span><i class="dot" style="background:var(--ext)"></i>外部平台</span>
+        <span><i class="radar-dot"></i>LIVE</span>
+      </div>
+
+      <div id="detail">
+        <button id="closeDetail">×</button>
+        <div id="detailBody"></div>
+      </div>
+
+      <div id="status">拖动画布 · 滚轮缩放 · 点击节点</div>
+
+      <div class="tools">
+        <button id="motionBtn" class="active" title="动态 / 静态切换">◉ 动效</button>
+        <button id="pathBtn">⌁ 路径</button>
+        <button id="lensBtn">◎ 透镜</button>
+        <span class="divider"></span>
+        <button id="fitBtn">⊞ 适配</button>
+        <button id="helpBtn">?</button>
+        <span class="divider"></span>
+        <button id="minusBtn">－</button>
+        <span id="zoomText">100%</span>
+        <button id="plusBtn">＋</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+
+const $=id=>document.getElementById(id);
+const graph=$("graph");
+const canvas=$("canvas");
+const NS="http://www.w3.org/2000/svg";
+
+const repos=[
+  {
+    name:"guozhi-video-breakdown",
+    title:"视频拆解",
+    desc:"对标口播 · 钩子 · 留存",
+    url:"https://github.com/GZ-L/guozhi-video-breakdown",
+    input:"对标链接、授权视频、字幕",
+    output:"拆解结果、结构模板、分镜",
+    deploy:"云端优先 · 适配待验证"
+  },
+  {
+    name:"taishang-laojun",
+    title:"AI 文案",
+    desc:"选题 · 改写 · 合规",
+    url:"https://github.com/liuhaisi2026212-maker/taishang-laojun",
+    input:"对标结构、目标、产品卖点",
+    output:"标题、原创口播稿、分镜脚本",
+    deploy:"云端 Agent 适配"
+  },
+  {
+    name:"VoxCPM2",
+    title:"音色合成",
+    desc:"授权音色 · 口播音频",
+    url:"https://github.com/OpenBMB/VoxCPM",
+    input:"授权参考音频、文案",
+    output:"口播音频",
+    deploy:"可选云 GPU / 云端 TTS"
+  },
+  {
+    name:"digital-human-workbench",
+    title:"云端数字人",
+    desc:"千问 · MiniMax · 多分镜",
+    url:"https://github.com/Ma-benjiang/digital-human-workbench",
+    input:"人物资产、脚本、音频",
+    output:"数字人或旁白视频毛片",
+    deploy:"云端 API 优先 · 服务化待验证"
+  },
+  {
+    name:"LongCat-Video-Avatar",
+    title:"自部署数字人",
+    desc:"人物参考 · 唇形同步",
+    url:"https://github.com/meituan-longcat/LongCat-Video",
+    input:"授权人像、驱动音频",
+    output:"数字人口播毛片",
+    deploy:"按需 GPU · 可选"
+  },
+  {
+    name:"ClipForge",
+    title:"产品视频",
+    desc:"商品图片 · 卖点 · 毛片",
+    url:"https://github.com/xixihhhh/clipforge",
+    input:"商品原图、产品卖点",
+    output:"产品视频、分镜",
+    deploy:"云端容器优先 · 许可待核验"
+  },
+  {
+    name:"SeeCut",
+    title:"AI 智能精剪",
+    desc:"视频理解 · 动效 · 渲染",
+    url:"https://github.com/YeJe-cpu/SeeCut",
+    input:"竖屏毛片、脚本、证据素材",
+    output:"MP4 成片、可选剪映草稿",
+    deploy:"云端待验证 · 本地 Mac 兜底"
+  },
+  {
+    name:"mdldm-maitian",
+    title:"麦田发布管理",
+    desc:"多平台 · 排期 · 数据",
+    url:"https://github.com/CzzzzzzJ/mdldm-maitian",
+    input:"成片、封面、标题、发布计划",
+    output:"发布任务、授权运营数据",
+    deploy:"云端调度适配 / 本地执行"
+  },
+  {
+    name:"mdldm-maitian-publisher",
+    title:"麦田发布引擎",
+    desc:"Chrome · 发布适配",
+    url:"https://github.com/CzzzzzzJ/mdldm-maitian-publisher",
+    input:"发布参数、授权媒体文件",
+    output:"待确认发布内容、执行回执",
+    deploy:"本地 Mac 优先"
+  }
+];
+
+const views=[
+  ["系统全景图","云端统一调度，AI 分场景生产，OSS 统一归档，本地辅助发布。"],
+  ["系统流程图","从项目创建、对标拆解到成片审核、发布与效果反馈。"],
+  ["系统功能图","12 个一级功能中心及其核心子功能。"],
+  ["系统架构图","访问层、控制层、生产层、模型层、存储层与本地执行层。"],
+  ["系统分析图","输入、处理、输出、控制约束、资源支撑和反馈。"],
+  ["系统模块图","九个软件模块及其适配器、服务和基础设施。"],
+  ["系统时序图","项目、工作流、媒体存储、本地执行与发布的交互顺序。"],
+  ["状态流转图","生产状态、审核回退、异常恢复与人工接管。"],
+  ["OSS 文件流转图","原始素材、脚本、音频、毛片、工程、成片与版本管理。"],
+  ["云地协同图","云端负责统一控制与生产，Mac 负责本地能力和人工操作。"],
+  ["工作流节点图","N01 至 N19，节点独立执行、支持降级与断点恢复。"],
+  ["数据库关系图","18 张核心业务表及主要一对多关系。"],
+  ["开发路线图","从 MVP 内容生产到矩阵运营及智能优化。"],
+  ["开源项目图","九个核心 GitHub 项目的职责、上下游和部署建议。"]
+];
+
+const categories={
+  0:"01  系统设计",
+  6:"02  运行机制",
+  11:"03  数据与实施"
+};
+
+const typeNames={
+  front:"前端 / 交互",
+  back:"业务服务",
+  db:"数据 / 存储",
+  cloud:"AI / 云端",
+  risk:"审核 / 控制",
+  bus:"本地 / 消息",
+  ext:"外部 / 用户"
+};
+
+let nodes=[],edges=[],zones=[];
+let view=0,scale=1,tx=0,ty=0;
+let selected=null,pathMode=false,lensMode=false;
+let bounds={w:1600,h:1000};
+let drag=null;
+let allIndex=[];
+let toastTimer;
+
+function color(name){
+  return getComputedStyle(document.documentElement)
+    .getPropertyValue("--"+name).trim();
+}
+
+function svg(tag,attrs={},parent=graph){
+  const el=document.createElementNS(NS,tag);
+  for(const [k,v] of Object.entries(attrs)){
+    if(v!==undefined)el.setAttribute(k,v);
+  }
+  parent.appendChild(el);
+  return el;
+}
+
+function text(x,y,s,size=15,fill=color("text"),weight=500,
+              parent=graph,anchor="middle"){
+  const t=svg("text",{
+    x,y,fill,
+    "font-size":size,
+    "font-weight":weight,
+    "text-anchor":anchor,
+    "font-family":'JetBrains Mono,Consolas,PingFang SC,Microsoft YaHei,monospace'
+  },parent);
+  t.textContent=s;
+  return t;
+}
+
+function measure(s){
+  return Array.from(String(s)).reduce(
+    (a,c)=>a+(c.charCodeAt(0)>255?1:.58),0
+  );
+}
+
+function N(id,x,y,title,sub="",type="back",repo=-1,w=260,h=98,extra={}){
+  const n={id,x,y,title,sub,type,repo,w,h,...extra};
+  nodes.push(n);
+  return n;
+}
+
+function Z(x,y,w,h,title,type="back"){
+  zones.push({x,y,w,h,title,type});
+}
+
+function E(a,b,label="",type="line",dash=false,points=null){
+  edges.push({a,b,label,type,dash,points});
+}
+
+function row(y,items,opts={}){
+  const width=opts.width||1580;
+  const x=opts.x||70;
+  const gap=opts.gap||44;
+  const w=(width-gap*(items.length-1))/items.length;
+  const h=opts.h||98;
+  items.forEach((it,i)=>{
+    N(it[0],x+i*(w+gap),y,it[1],it[2]||"",
+      it[3]||"back",it[4]??-1,w,h,it[5]||{});
+  });
+}
+
+function lane(y,title,type,items,opts={}){
+  Z(35,y,1650,184,title,type);
+  row(y+56,items,opts);
+}
+
+/* 拓扑式流布局：一行横向调用链（尺寸随角色变化），
+   行与行之间纵向下探；比通栏泳道更能看清谁调用谁 */
+function flowRow(y,items,opts={}){
+  const gap=opts.gap??54;
+  const widths=items.map(it=>it[5]||230);
+  const heights=items.map(it=>it[6]||88);
+  const total=widths.reduce((a,b)=>a+b,0)
+    +gap*(items.length-1);
+  let x=opts.x!==undefined
+    ?opts.x
+    :Math.max(40,(bounds.w-total)/2);
+
+  items.forEach((it,i)=>{
+    N(it[0],x,y,it[1],it[2]||"",it[3]||"back",
+      it[4]??-1,widths[i],heights[i]);
+    x+=widths[i]+gap;
+  });
+
+  const links=opts.chain??(items.length-1);
+  for(let i=0;i<links&&i<items.length-1;i++){
+    E(items[i][0],items[i+1][0],
+      (opts.labels&&opts.labels[i])||"",
+      opts.type||"back");
+  }
+
+  return {x:opts.x??Math.max(40,(bounds.w-total)/2),
+    total,w:total};
+}
+
+/* 贴合内容的分组框：按实际节点范围收紧，替代通栏泳道 */
+function hull(ids,title,type="back"){
+  const ns=ids.map(getNode).filter(Boolean);
+  if(!ns.length)return;
+  const x0=Math.min(...ns.map(n=>n.x))-30;
+  const y0=Math.min(...ns.map(n=>n.y))-56;
+  const x1=Math.max(...ns.map(n=>n.x+n.w))+30;
+  const y1=Math.max(...ns.map(n=>n.y+n.h))+22;
+  Z(x0,y0,x1-x0,y1-y0,title,type);
+}
+
+function chain(ids,labels=[],type="back"){
+  for(let i=0;i<ids.length-1;i++){
+    E(ids[i],ids[i+1],labels[i]||"",type);
+  }
+}
+
+function repoNode(id,i,type="cloud"){
+  const r=repos[i];
+  return [id,r.name,r.desc,type,i];
+}
+
+function connectColumns(a,b,label="",type="back",dash=false){
+  E(a,b,label,type,dash);
+}
+
+function build(v){
+  nodes=[];
+  edges=[];
+  zones=[];
+  bounds={w:1720,h:1220};
+
+  switch(v){
+
+    /* 01 系统全景 —— 调用链布局：行内横向串联，阶段间纵向下探 */
+    case 0:{
+      flowRow(56,[
+        ["user","创作者 / 运营","个人 IP · 商家 · 团队","ext",-1,198,86],
+        ["web","统一 Web 后台","项目管理 · 在线审片","front",-1,250,92],
+        ["core","云端工作流中心","任务编排 · 预算 · 重试","risk",-1,296,100],
+        ["asset","统一资产中心","人物 · 音色 · 商品","db",-1,242,92]
+      ],{gap:60,chain:2,labels:["访问","提交"]});
+      E("asset","core","素材","db");
+
+      flowRow(272,[
+        ["break","guozhi-video-breakdown","对标口播 · 钩子 · 留存","cloud",0,262,94],
+        ["copy","taishang-laojun","选题 · 改写 · 合规","cloud",1,252,94],
+        ["voice","VoxCPM2 / 云端 TTS","音色合成 · 原声接入","cloud",2,266,94],
+        ["route","智能场景路由","目标 · 素材 · 成本","risk",-1,244,88]
+      ],{gap:58,chain:3,labels:["结构","脚本","参数"]});
+      E("core","break","任务编排","back");
+
+      flowRow(488,[
+        ["real","真人 IP 口播","Mac / 手机录制","bus",-1,238,88],
+        ["digital","云端数字人","digital-human-workbench","cloud",3,276,94],
+        ["long","自部署数字人","LongCat Avatar","cloud",4,262,92],
+        ["product","产品视频","ClipForge","back",5,240,88],
+        ["mix","不出镜视频","旁白 · 实拍 · 多分镜","back",-1,246,88]
+      ],{gap:52,chain:0});
+
+      ["real","digital","long","product","mix"].forEach(id=>{
+        E("route",id,"","back",id==="long");
+      });
+
+      flowRow(704,[
+        ["raw","毛片汇合","素材归集 · 毛片质检","back",-1,244,92],
+        ["edit","SeeCut 精剪","云端优先 · Mac 兜底","bus",6,252,92],
+        ["qc","成片质量审核","字幕 · 动效 · 商品保真","risk",-1,250,92],
+        ["oss","OSS 对象存储","成片 · 草稿 · 封面","db",-1,250,92]
+      ],{gap:58,chain:3,labels:["精剪","渲染","归档"]});
+
+      ["real","digital","long","product","mix"].forEach(id=>{
+        E(id,"raw","","line");
+      });
+
+      E("oss","publish","审核通过","back");
+
+      flowRow(920,[
+        ["publish","麦田发布计划","排期 · 发布任务","back",7,250,92],
+        ["local","本地发布引擎","Chrome · 人工确认","bus",8,252,92],
+        ["platform","多平台分发","抖音 · 小红书 · 视频号","ext",-1,258,92],
+        ["data","数据分析中心","播放 · 互动 · 评论","db",-1,246,88]
+      ],{gap:58,chain:3,labels:["下发","发布","回流"]});
+
+      const dN=getNode("data"),cN=getNode("copy");
+      E("data","copy","策略反馈","db",true,[
+        [dN.x+dN.w+18,dN.y+dN.h/2],
+        [1696,dN.y+dN.h/2],
+        [1696,cN.y+cN.h/2],
+        [cN.x+cN.w+20,cN.y+cN.h/2]
+      ]);
+
+      hull(["user","web","core","asset"],
+        "01  用户入口 / ACCESS","front");
+      hull(["break","copy","voice","route"],
+        "02  智能创作 / CREATION","cloud");
+      hull(["real","digital","long","product","mix"],
+        "03  视频生产 / PRODUCTION","back");
+      hull(["raw","edit","qc","oss"],
+        "04  智能精剪 / EDITING","bus");
+      hull(["publish","local","platform","data"],
+        "05  发布运营 / OPERATION","db");
+
+      bounds.h=1140;
+      break;
+    }
+
+    /* 02 系统流程 */
+    case 1:{
+      const flow=[
+        ["项目输入","对标链接","自主选题","人像 / 音色","商品 / 实拍"],
+        ["结构拆解","链接解析","口播拆解","钩子分析","分镜提取"],
+        ["文案创作","智能选题","原创建议","合规检查","脚本审核"],
+        ["资产准备","授权核验","音频生成","素材匹配","生产参数"],
+        ["视频生产","真人口播","数字人","产品视频","旁白混剪"],
+        ["质量检查","画面收音","口型身份","商品保真","镜头节奏"],
+        ["智能精剪","证据素材","AI 看视频","字幕动效","渲染对比"],
+        ["成片交付","MP4 成片","剪映草稿","封面标题","OSS 归档"],
+        ["发布运营","人工审片","麦田排期","人工确认","平台发布"],
+        ["数据反馈","播放数据","互动评论","效果复盘","策略优化"]
+      ];
+      flow.forEach((r,i)=>{
+        const y=35+i*211;
+        const type=["front","cloud","cloud","db","back",
+          "risk","bus","db","back","db"][i];
+        lane(y,String(i+1).padStart(2,"0")+"  "+r[0],type,
+          r.slice(1).map((s,j)=>[
+            "f"+i+"_"+j,s,
+            ["输入","分析","生成","输出"][j],type
+          ]),{gap:100});
+
+        if([1,2,6,8,9].includes(i)){
+          chain([0,1,2,3].map(j=>"f"+i+"_"+j));
+        }
+      });
+
+      for(let i=0;i<9;i++){
+        if(i===4){
+          for(let j=0;j<4;j++){
+            E("f4_"+j,"f5_"+j,"质检","risk");
+          }
+        }else if(i===3){
+          for(let j=0;j<4;j++){
+            E("f3_3","f4_"+j,"","back");
+          }
+        }else if(i===5){
+          for(let j=0;j<4;j++){
+            E("f5_"+j,"f6_0","","back");
+          }
+        }else if(i===0){
+          E("f0_0","f1_0","链接","back");
+          E("f0_1","f2_0","无链接","cloud",true);
+          E("f0_2","f3_0","资产","db",true);
+          E("f0_3","f3_2","","db",true);
+        }else{
+          E("f"+i+"_3","f"+(i+1)+"_0","","back");
+        }
+      }
+
+      chain(["f3_0","f3_1","f3_2","f3_3"]);
+      chain(["f7_0","f7_1","f7_2","f7_3"]);
+
+      E("f9_3","f2_0","选题优化","db",true,
+        [[1650,2039],[1705,2039],[1705,445],
+         [230,445],[230,513]]);
+
+      bounds.h=2170;
+      break;
+    }
+
+    /* 03 功能 */
+    case 2:{
+      const funcs=[
+        ["工作台","生产概览","待审核任务","成本统计","快捷创作"],
+        ["项目中心","项目管理","批量创建","版本管理","历史记录"],
+        ["对标分析","链接解析","口播拆解","留存分析","模板沉淀"],
+        ["AI 创作","智能选题","原创改写","标题分镜","合规排查"],
+        ["资产中心","人物音色","商品门店","图片视频","授权管理"],
+        ["视频生产","真人口播","数字人口播","产品带货","旁白混剪"],
+        ["智能剪辑","自动精剪","字幕生成","卡片动效","质量对比"],
+        ["成片中心","在线预览","成片审核","草稿下载","版本管理"],
+        ["矩阵发布","账号管理","发布排期","人工确认","发布记录"],
+        ["数据中心","播放互动","评论分析","内容排行","成本效果"],
+        ["任务中心","任务队列","失败重试","暂停恢复","执行日志"],
+        ["系统管理","用户权限","模型配置","OSS 配置","节点管理"]
+      ];
+
+      funcs.forEach((f,i)=>{
+        const y=32+i*145;
+        const t=["front","back","cloud","cloud","db","back",
+          "bus","db","back","db","risk","ext"][i];
+
+        N("m"+i,55,y,f[0],"MODULE "+String(i+1).padStart(2,"0"),
+          t,-1,263,102);
+
+        f.slice(1).forEach((s,j)=>{
+          N("m"+i+"s"+j,432+j*317,y+8,s,"",t,-1,250,86);
+          const mid=370;
+          E("m"+i,"m"+i+"s"+j,"",t,false,
+            [[318,y+51],[mid,y+51],[mid,y-12],
+             [557+j*317,y-12],[557+j*317,y+8]]);
+        });
+      });
+
+      bounds.h=1790;
+      break;
+    }
+
+    /* 04 技术架构 —— 分层调用：行内横向链，层间纵向下探 */
+    case 3:{
+      flowRow(70,[
+        ["pc","PC 浏览器","Web 管理后台","front",-1,212,84],
+        ["mobile","移动端","在线审片","front",-1,206,84],
+        ["mac","Mac 客户端","本地管理","bus",-1,216,84],
+        ["admin","运营人员","项目管理","ext",-1,212,84]
+      ],{gap:64,chain:0});
+
+      ["pc","mobile","mac","admin"].forEach(id=>{
+        E(id,"nginx","","front");
+      });
+
+      flowRow(268,[
+        ["nginx","Nginx","HTTPS · 请求转发","front",-1,236,90],
+        ["api","FastAPI","统一 API 服务","back",-1,262,96],
+        ["auth","身份权限","用户 · 租户 · 角色","risk",-1,236,88],
+        ["realtime","SSE / WebSocket","实时进度推送","front",-1,256,88]
+      ],{gap:64,chain:1,labels:["转发"]});
+
+      E("api","auth","认证","risk");
+      E("api","realtime","进度","front");
+      E("api","wf","建单","back");
+
+      flowRow(484,[
+        ["wf","工作流引擎","Temporal / 自建","back",-1,278,96],
+        ["queue","任务队列","异步调度","bus",-1,236,88],
+        ["router","条件路由","重试 · 降级","risk",-1,240,88],
+        ["budget","预算控制","费用 · 限流 · 审核","risk",-1,258,92]
+      ],{gap:58,chain:3,labels:["入队","分发","约束"]});
+
+      flowRow(704,[
+        ["analysis","拆解服务","guozhi","cloud",0,248,92],
+        ["write","文案服务","taishang","cloud",1,240,92],
+        ["generate","视频生产","数字人 · 产品","back",-1,248,94],
+        ["editing","剪辑服务","SeeCut · FFmpeg","bus",6,252,92]
+      ],{gap:64,chain:0});
+
+      ["analysis","write","generate","editing"]
+        .forEach(id=>E("queue",id,"","back"));
+
+      flowRow(926,[
+        ["llm","大语言模型","选题 · 文案","cloud",-1,240,88],
+        ["tts","云端 TTS","音频合成","cloud",-1,228,88],
+        ["video","视频生成 API","千问 · MiniMax","cloud",-1,254,88],
+        ["gpu","按需 GPU","自部署推理","cloud",-1,228,88]
+      ],{gap:64,chain:0});
+
+      E("analysis","llm","提示","cloud");
+      E("write","llm","提示","cloud");
+      E("generate","video","调用","cloud");
+      E("generate","tts","调用","cloud");
+      E("generate","gpu","可选","cloud",true);
+
+      flowRow(1148,[
+        ["db","PostgreSQL","业务数据","db",-1,238,88],
+        ["redis","Redis","缓存 · 限流","db",-1,222,88],
+        ["oss","OSS","媒体文件","db",-1,222,88],
+        ["logs","监控与密钥","日志 · 配置","risk",-1,246,88]
+      ],{gap:64,chain:0});
+
+      E("wf","db","状态","db",true);
+      E("queue","redis","缓存","db",true);
+      E("editing","oss","成片","db");
+      E("generate","oss","毛片","db");
+
+      flowRow(1370,[
+        ["agent","本地 Agent","领取任务 · 回执","bus",-1,246,90],
+        ["seecut","SeeCut / 剪映","精修兜底","bus",6,250,88],
+        ["publisher","麦田引擎","Chrome 发布","bus",8,246,88],
+        ["approved","人工确认","操作审核","risk",-1,238,86]
+      ],{gap:64,chain:0});
+
+      E("oss","agent","授权下载","db");
+      E("agent","seecut","备用","bus",true);
+      E("agent","publisher","执行","bus");
+      E("publisher","approved","确认","risk");
+
+      hull(["pc","mobile","mac","admin"],"01  用户访问层","front");
+      hull(["nginx","api","auth","realtime"],"02  应用接入层","front");
+      hull(["wf","queue","router","budget"],"03  核心控制层","risk");
+      hull(["analysis","write","generate","editing"],
+        "04  AI 生产服务层","back");
+      hull(["llm","tts","video","gpu"],"05  模型与算力层","cloud");
+      hull(["db","redis","oss","logs"],"06  数据与基础设施","db");
+      hull(["agent","seecut","publisher","approved"],
+        "07  本地执行层","bus");
+
+      bounds.h=1580;
+      break;
+    }
+
+    /* 05 IPO —— 控制约束 / 输入 / 处理 / 输出 / 资源 / 反馈 */
+    case 4:{
+      flowRow(60,[
+        ["copyright","授权管理","肖像 · 声音 · 版权","risk",-1,238,86],
+        ["rules","内容规范","平台规则 · 合规","risk",-1,228,86],
+        ["quality","质量要求","保真 · 同步 · 清晰","risk",-1,238,86],
+        ["cost","成本限制","预算 · 重试上限","risk",-1,232,86]
+      ],{gap:70,chain:0});
+
+      flowRow(272,[
+        ["links","对标链接","视频 · 字幕","front",-1,222,86],
+        ["human","人物资产","三视图 · 音色","front",-1,222,86],
+        ["goods","商品素材","产品 · 菜品 · 门店","front",-1,244,86],
+        ["target","创作目标","平台 · 时长 · 风格","front",-1,238,86]
+      ],{gap:70,chain:0});
+
+      ["copyright","rules","quality","cost"].forEach((id,i)=>
+        E(id,["links","human","goods","target"][i],
+          "","risk",true)
+      );
+
+      flowRow(484,[
+        ["p1","智能分析","链接解析 · 结构拆解","back",-1,258,94],
+        ["p2","智能创作","文案 · 分镜","back",-1,244,94],
+        ["p3","智能生产","配音 · 视频","back",-1,238,94],
+        ["p4","精剪与发布","质检 · 审核 · 分发","back",-1,252,94]
+      ],{gap:66,chain:3,labels:["产出","产出","产出"]});
+
+      ["links","human","goods","target"].forEach((id,i)=>
+        E(id,"p"+(i+1),"","back")
+      );
+
+      flowRow(708,[
+        ["o1","分析报告","钩子 · 结构 · 节奏","db",-1,238,90],
+        ["o2","原创脚本","标题 · 分镜 · 描述","db",-1,244,90],
+        ["o3","音视频资产","音频 · 毛片","db",-1,238,90],
+        ["o4","成片与数据","MP4 · 草稿 · 报告","db",-1,244,90]
+      ],{gap:70,chain:0});
+
+      for(let i=1;i<=4;i++)E("p"+i,"o"+i,"","back");
+
+      flowRow(932,[
+        ["ai","AI 模型","API · GPU","cloud",-1,214,86],
+        ["storage","云端存储","OSS · PostgreSQL","db",-1,246,86],
+        ["schedule","任务调度","队列 · 重试","bus",-1,232,86],
+        ["node","本地节点","拍摄 · 发布","bus",-1,228,86]
+      ],{gap:70,chain:0});
+
+      flowRow(1156,[
+        ["metrics","播放表现","播放 · 完播","db",-1,222,86],
+        ["interaction","互动表现","评论 · 收藏","db",-1,226,86],
+        ["report","质量与成本","失败率 · 费用","db",-1,238,86],
+        ["strategy","策略优化","选题 · 模板 · 路由","risk",-1,244,86]
+      ],{gap:64,chain:3,labels:["汇总","汇总","汇总"]});
+
+      E("o4","metrics","运营数据","db",true);
+
+      const sN=getNode("strategy"),pN=getNode("p2");
+      E("strategy","p2","反馈","db",true,[
+        [sN.x+sN.w+18,sN.y+sN.h/2],
+        [1696,sN.y+sN.h/2],
+        [1696,pN.y+pN.h/2],
+        [pN.x+pN.w+20,pN.y+pN.h/2]
+      ]);
+
+      hull(["copyright","rules","quality","cost"],
+        "CONTROL  /  控制与约束","risk");
+      hull(["links","human","goods","target"],
+        "INPUT  /  业务输入","front");
+      hull(["p1","p2","p3","p4"],
+        "PROCESS  /  系统处理","back");
+      hull(["o1","o2","o3","o4"],
+        "OUTPUT  /  系统输出","db");
+      hull(["ai","storage","schedule","node"],
+        "RESOURCE  /  资源支撑","cloud");
+      hull(["metrics","interaction","report","strategy"],
+        "FEEDBACK  /  反馈优化","db");
+
+      bounds.h=1370;
+      break;
+    }
+
+    /* 06 软件模块 */
+    case 5:{
+      const mods=[
+        ["M01 用户与项目","用户服务","项目服务","版本服务","权限服务"],
+        ["M02 工作流引擎","任务编排","节点调度","失败重试","预算审核"],
+        ["M03 AI 能力","解析适配","文案适配","音色适配","模型网关"],
+        ["M04 资产管理","人物音色","商品素材","文件服务","授权管理"],
+        ["M05 视频生产","真人接入","数字人适配","产品适配","毛片质检"],
+        ["M06 智能剪辑","SeeCut","FFmpeg","字幕动效","渲染质检"],
+        ["M07 发布运营","麦田调度","本地 Agent","发布适配","发布记录"],
+        ["M08 数据分析","数据同步","效果分析","成本统计","选题反馈"],
+        ["M09 基础设施","OSS","PostgreSQL","Redis","日志密钥"]
+      ];
+
+      mods.forEach((m,i)=>{
+        let y=35+i*198;
+        let t=["front","risk","cloud","db","back","bus","back","db","ext"][i];
+
+        Z(35,y,1650,172,m[0],t);
+        N("module"+i,75,y+50,m[0],"核心模块",t,-1,260,90);
+        m.slice(1).forEach((s,j)=>{
+          N("service"+i+"_"+j,425+j*312,y+53,
+            s,"服务 / 适配器",t,-1,250,83);
+          const xx=550+j*312;
+          E("module"+i,"service"+i+"_"+j,"",t,false,
+            [[335,y+95],[380,y+95],[380,y+36],
+             [xx,y+36],[xx,y+53]]);
+        });
+      });
+
+      bounds.h=1820;
+      break;
+    }
+
+    /* 07 时序图 */
+    case 6:{
+      const actors=[
+        "用户 / Web","后端 API","工作流引擎","OSS 存储",
+        "AI 服务","本地 Mac","内容平台"
+      ];
+      actors.forEach((a,i)=>{
+        N("actor"+i,30+i*238,30,a,"参与者",
+          ["front","back","risk","db","cloud","bus","ext"][i],
+          -1,205,80);
+      });
+
+      const msgs=[
+        [0,1,"01 创建项目"],
+        [1,0,"02 返回项目 ID"],
+        [0,3,"03 授权上传素材"],
+        [0,1,"04 登记素材信息"],
+        [1,2,"05 创建工作流"],
+        [2,4,"06 视频解析与拆解"],
+        [4,2,"07 返回结构与分镜"],
+        [2,4,"08 原创脚本生成"],
+        [2,0,"09 等待脚本审核"],
+        [0,2,"10 脚本确认"],
+        [2,4,"11 音频与视频生成"],
+        [4,3,"12 保存音频与毛片"],
+        [4,2,"13 返回媒体 ID"],
+        [2,4,"14 云端精剪 / 质检"],
+        [2,5,"15 可选本地剪辑"],
+        [5,3,"16 备用成片上传"],
+        [4,3,"17 云端成片上传"],
+        [2,0,"18 推送审片通知"],
+        [0,3,"19 限时预览成片"],
+        [0,1,"20 确认发布计划"],
+        [1,5,"21 下发发布任务"],
+        [5,3,"22 下载成片与封面"],
+        [5,6,"23 上传内容"],
+        [0,6,"24 人工确认发布"],
+        [6,5,"25 发布结果"],
+        [5,1,"26 执行回执"],
+        [6,1,"27 授权数据回流"],
+        [1,2,"28 更新内容策略"]
+      ];
+
+      msgs.forEach((m,i)=>{
+        let y=171+i*60;
+        E("actor"+m[0],"actor"+m[1],m[2],
+          m[0]===3||m[1]===3?"db":
+          m[0]===5||m[1]===5?"bus":"back",
+          [1,6,12,14,15,24,25,26].includes(i),
+          [[132.5+m[0]*238,y],[132.5+m[1]*238,y]]);
+      });
+      bounds={w:1710,h:1880};
+      break;
+    }
+
+    /* 08 状态图 */
+    case 7:{
+      const states=[
+        ["draft","草稿","创建与编辑","ext"],
+        ["pending","等待执行","已提交","front"],
+        ["parse","链接解析","可选步骤","cloud"],
+        ["write","文案生成","AI 改写","cloud"],
+        ["review","脚本审核","人工确认","risk"],
+        ["prepare","素材准备","授权核验","db"],
+        ["audio","音频生成","合成或原声","cloud"],
+        ["gen","视频生成","多场景生产","back"],
+        ["rawqc","毛片质检","质量检查","risk"],
+        ["edit","智能剪辑","SeeCut","bus"],
+        ["render","视频渲染","合成输出","back"],
+        ["upload","OSS 上传","存储归档","db"],
+        ["finalqc","成片审核","人工审片","risk"],
+        ["schedule","等待排期","发布计划","front"],
+        ["local","等待本地节点","离线等待","bus"],
+        ["confirm","发布确认","人工确认","risk"],
+        ["live","正式发布","平台回执","back"],
+        ["track","数据采集","运营统计","db"],
+        ["done","任务完成","结果归档","back"]
+      ];
+
+      snake(states,4,205);
+
+      Z(35,1090,1650,200,"EXCEPTION  /  异常恢复","risk");
+      row(1150,[
+        ["failed","执行失败","保存断点","risk"],
+        ["retry","等待重试","限次重试","bus"],
+        ["manual","人工接管","检查与修复","risk"],
+        ["cancel","已取消","停止后续任务","ext"]
+      ],{gap:100});
+
+      chain(["failed","retry","manual","cancel"],
+        ["可重试","超限","放弃"],"risk");
+
+      E("review","write","修改","risk",true);
+      E("rawqc","gen","重生成","risk",true);
+      E("finalqc","edit","重剪","risk",true);
+      E("parse","failed","异常","risk",true);
+      E("retry","pending","恢复断点","db",true,
+        [[630,1248],[630,1310],[15,1310],
+         [15,18],[630,18],[630,50]]);
+
+      bounds.h=1350;
+      break;
+    }
+
+    /* 09 OSS 文件流转 —— 阶段链 + 双路剪辑分支 */
+    case 8:{
+      flowRow(60,[
+        ["user","用户上传","授权视频 · 图片","front",-1,232,86],
+        ["shoot","真人拍摄","口播 · 门店 · 产品","bus",-1,246,86],
+        ["face","人物资产","人像 · 音色","risk",-1,218,86],
+        ["goods","商品素材","商品图 · 菜品图","front",-1,238,86]
+      ],{gap:76,chain:0});
+
+      ["user","shoot","face","goods"].forEach(
+        id=>E(id,"source","","db")
+      );
+
+      flowRow(272,[
+        ["source","01_source","原始视频与图片","db",-1,236,92],
+        ["analysis","02_analysis","结构分析 JSON","db",-1,252,92],
+        ["script","03_scripts","脚本与分镜版本","db",-1,252,92],
+        ["voice","04_audio","WAV / MP3","db",-1,226,92]
+      ],{gap:56,chain:3,labels:["解析","改写","配音"],type:"db"});
+
+      flowRow(496,[
+        ["generate","视频生成","数字人 · 产品 · 混剪","cloud",-1,268,96],
+        ["raw","05_raw_video","视频毛片","db",-1,240,92],
+        ["cloudedit","云端剪辑","SeeCut 适配","back",6,240,92],
+        ["localedit","本地剪辑","Mac 备用节点","bus",6,240,92]
+      ],{gap:56,chain:0});
+
+      E("voice","generate","口播音频","db");
+      E("source","generate","素材","db");
+      E("generate","raw","保存","back");
+      E("raw","cloudedit","优先","back");
+      E("raw","localedit","兜底","bus",true);
+
+      flowRow(720,[
+        ["project","06_editing","剪辑工程 · 字幕","db",-1,252,92],
+        ["final","07_final","MP4 正式成片","db",-1,240,92],
+        ["publish","08_publish","封面 · 标题 · 描述","db",-1,262,92],
+        ["report","09_reports","费用 · 质检 · 表现","db",-1,262,92]
+      ],{gap:56,chain:0});
+
+      ["cloudedit","localedit"].forEach(id=>{
+        E(id,"project","工程","db");
+        E(id,"final","成片","db");
+      });
+      E("final","publish","发布包","db");
+
+      flowRow(944,[
+        ["preview","在线审片","限时播放地址","front",-1,238,88],
+        ["download","授权下载","成片 · 草稿","front",-1,232,88],
+        ["engine","本地发布引擎","上传平台","bus",8,252,88],
+        ["archive","历史版本","生命周期管理","db",-1,244,88]
+      ],{gap:64,chain:0});
+
+      E("final","preview","预览","back");
+      E("project","download","下载","back");
+      E("publish","engine","发布","bus");
+      E("final","archive","旧版本","db",true);
+
+      hull(["user","shoot","face","goods"],
+        "01  原始素材来源","front");
+      hull(["source","analysis","script","voice"],
+        "02  OSS 原始资产区","db");
+      hull(["generate","raw","cloudedit","localedit"],
+        "03  媒体生产与剪辑","back");
+      hull(["project","final","publish","report"],
+        "04  OSS 交付资产区","db");
+      hull(["preview","download","engine","archive"],
+        "05  文件消费与管理","bus");
+
+      bounds.h=1170;
+      break;
+    }
+
+    /* 10 云地协同 */
+    case 9:{
+      Z(35,30,800,1050,"CLOUD  /  云端生产中心","back");
+      Z(890,30,795,1050,"LOCAL  /  本地 Mac 执行端","bus");
+
+      const left=[
+        ["web","Web 管理后台","项目管理 · 在线审片","front"],
+        ["task","云端任务调度","队列 · 状态 · 预算","risk"],
+        ["ai","AI 能力中心","拆解 · 文案 · 语音","cloud"],
+        ["video","视频生产服务","数字人 · 产品 · 混剪","back"],
+        ["edit","云端智能精剪","SeeCut 兼容性待验证","back",6],
+        ["oss","OSS 资产中心","统一上传 · 下载 · 归档","db"],
+        ["data","数据分析中心","运营指标 · 成本","db"]
+      ];
+
+      const right=[
+        ["agent","本地 Agent","任务领取 · 进度回执","bus"],
+        ["camera","真人拍摄","用户手动录制","bus"],
+        ["localedit","SeeCut 本地","备用精剪","bus",6],
+        ["jianying","剪映专业版","人工精修","bus"],
+        ["publisher","麦田发布引擎","Chrome 执行","bus",8],
+        ["confirm","人工确认","最终发布审核","risk"],
+        ["platform","内容平台","抖音 · 小红书等","ext"]
+      ];
+
+      left.forEach((a,i)=>{
+        N(a[0],130,100+i*139,a[1],a[2],a[3],a[4]??-1,580,94);
+      });
+
+      right.forEach((a,i)=>{
+        N(a[0],995,100+i*139,a[1],a[2],a[3],a[4]??-1,580,94);
+      });
+
+      chain(["web","task","ai","video","edit","oss"]);
+      E("task","agent","任务下发","bus",true);
+      E("agent","camera","录制","bus");
+      E("agent","localedit","兜底","bus",true);
+      E("localedit","jianying","精修","bus");
+      E("publisher","confirm","待发布","risk");
+      E("confirm","platform","确认","back");
+      E("camera","oss","上传","db",true);
+      E("localedit","oss","成片回传","db",true);
+      E("oss","publisher","成片下载","db");
+      E("platform","data","授权回流","db",true);
+
+      bounds.h=1120;
+      break;
+    }
+
+    /* 11 工作流 */
+    case 10:{
+      const items=[
+        ["n01","N01 · 用户输入","Project ID","front"],
+        ["n02","N02 · 链接解析","视频 / 字幕","cloud"],
+        ["n03","N03 · 视频拆解","Analysis JSON","cloud",0],
+        ["n04","N04 · 文案生成","Script JSON","cloud",1],
+        ["n05","N05 · 脚本审核","确认版本","risk"],
+        ["n06","N06 · 音频生成","WAV / MP3","cloud",2],
+        ["n07","N07 · 素材准备","Asset List","db"],
+        ["n08","N08 · 场景路由","Route JSON","risk"],
+        ["n09","N09 · 毛片生成","真人 / 数字人 / 产品","back"],
+        ["n10","N10 · 毛片质检","Quality JSON","risk"],
+        ["n11","N11 · 智能精剪","Timeline","bus",6],
+        ["n12","N12 · 视频渲染","MP4","back"],
+        ["n13","N13 · 成片质检","Quality Report","risk"],
+        ["n14","N14 · OSS 归档","Asset ID","db"],
+        ["n15","N15 · 人工审片","审核结果","risk"],
+        ["n16","N16 · 发布排期","Publish Task","back",7],
+        ["n17","N17 · 发布确认","发布记录","bus",8],
+        ["n18","N18 · 数据回流","Metrics JSON","db"],
+        ["n19","N19 · 策略优化","选题 · 模板 · 路由","cloud"]
+      ];
+
+      snake(items,4,205);
+
+      edges=edges.filter(e=>!(
+        (e.a==="n06"&&e.b==="n07")
+      ));
+      E("n05","n07","并行素材","db",true);
+      E("n06","n08","音频就绪","cloud",true);
+
+      E("n19","n04","选题反馈","db",true,
+        [[1060,968],[1060,1045],[1700,1045],
+         [1700,15],[1465,15],[1465,50]]);
+
+      bounds.h=1090;
+      break;
+    }
+
+    /* 12 数据库 ER */
+    case 11:{
+      const tables=[
+        ["users","用户表","id PK · role",70,80],
+        ["projects","项目表","user_id FK · status",465,80],
+        ["videos","视频表","project_id FK · scene",860,80],
+        ["analyses","分析表","video_id FK · result",1255,80],
+
+        ["assets","素材表","user_id FK · oss_key",70,295],
+        ["video_assets","素材关联表","video_id · asset_id",465,295],
+        ["scripts","脚本表","video_id FK · version",860,295],
+        ["renders","成片版本表","video_id FK · oss_key",1255,295],
+
+        ["authorizations","授权表","asset_id FK · expiry",70,510],
+        ["workflows","工作流表","video_id FK · step",465,510],
+        ["tasks","任务表","workflow_id · node_id",860,510],
+        ["reviews","审核表","render_id FK · status",1255,510],
+
+        ["accounts","平台账号表","user_id FK · platform",70,725],
+        ["execution_nodes","执行节点表","id PK · node_type",465,725],
+        ["task_logs","任务日志表","task_id FK · message",860,725],
+        ["cost_records","费用明细表","task_id FK · cost",1255,725],
+
+        ["publish_jobs","发布任务表","render_id · account_id",465,940],
+        ["metrics","运营指标表","job_id FK · views",860,940]
+      ];
+
+      tables.forEach(a=>{
+        N(a[0],a[3],a[4],a[0],a[1]+" · "+a[2],
+          "db",-1,315,112,
+          {detail:"业务实体："+a[1]+"；主要字段："+a[2]});
+      });
+
+      const links=[
+        ["users","projects"],["projects","videos"],
+        ["videos","analyses"],["users","assets"],
+        ["assets","video_assets"],["videos","video_assets"],
+        ["videos","scripts"],["videos","renders"],
+        ["assets","authorizations"],["videos","workflows"],
+        ["workflows","tasks"],["execution_nodes","tasks"],
+        ["tasks","task_logs"],["tasks","cost_records"],
+        ["renders","reviews"],["users","accounts"],
+        ["accounts","publish_jobs"],["renders","publish_jobs"],
+        ["publish_jobs","metrics"]
+      ];
+      links.forEach(a=>E(a[0],a[1],"1 : N","db"));
+      bounds={w:1660,h:1110};
+      break;
+    }
+
+    /* 13 开发路线 */
+    case 12:{
+      const versions=[
+        ["V1.0","MVP 最小闭环","统一后台","文案配音","数字人","精剪归档","front"],
+        ["V1.5","稳定性建设","失败重试","断点恢复","人工审核","任务日志","risk"],
+        ["V2.0","多场景生产","商品视频","人物音色","门店探店","不出镜混剪","back"],
+        ["V2.5","批量生产","批量创建","并发调度","素材复用","版本管理","db"],
+        ["V3.0","矩阵发布","本地 Agent","麦田接入","发布排期","人工确认","bus"],
+        ["V3.5","数据回流","平台授权","指标统计","运营复盘","成本分析","db"],
+        ["V4.0","智能优化","按需 GPU","模型路由","模板优化","选题反馈","cloud"]
+      ];
+
+      versions.forEach((r,i)=>{
+        const y=50+i*170;
+        const t=r[6];
+        N("v"+i,55,y,r[0],r[1],t,-1,270,108);
+
+        r.slice(2,6).forEach((s,j)=>{
+          N("v"+i+"_"+j,417+j*315,y+10,
+            s,"交付项 "+(j+1),t,-1,250,88);
+        });
+
+        chain(["v"+i,"v"+i+"_0","v"+i+"_1",
+          "v"+i+"_2","v"+i+"_3"],[],t);
+
+        if(i>0)E("v"+(i-1),"v"+i,"迭代","back");
+      });
+
+      bounds.h=1240;
+      break;
+    }
+
+    /* 14 GitHub 项目 —— 上下游调用管线 */
+    case 13:{
+      flowRow(60,[
+        ["r0","guozhi-video-breakdown","视频拆解","cloud",0,268,94],
+        ["r1","taishang-laojun","AI 文案","cloud",1,240,94],
+        ["r2","VoxCPM2","音色合成","cloud",2,220,94]
+      ],{gap:70,chain:2,labels:["结构","口播稿"]});
+
+      flowRow(278,[
+        ["r3","digital-human-workbench","云端数字人","cloud",3,282,96],
+        ["r4","LongCat-Video-Avatar","自部署数字人","cloud",4,286,96],
+        ["r5","ClipForge","产品视频","back",5,224,96]
+      ],{gap:80,chain:0});
+
+      E("r2","r3","音频","back");
+      E("r2","r4","可选","cloud",true);
+      E("r1","r5","商品脚本","back");
+
+      flowRow(500,[
+        ["r6","SeeCut","视频理解 · 动效 · 渲染 · 精剪",
+          "bus",6,640,108]
+      ],{gap:0,chain:0});
+
+      ["r3","r4","r5"].forEach(id=>E(id,"r6","","back"));
+
+      flowRow(698,[
+        ["oss","OSS 对象存储","成片 · 封面 · 草稿","db",-1,252,92],
+        ["r7","mdldm-maitian","麦田发布管理","back",7,262,92],
+        ["r8","mdldm-maitian-publisher","麦田发布引擎","bus",8,300,92]
+      ],{gap:70,chain:2,labels:["资源","任务"]});
+
+      E("r6","oss","成片","db");
+
+      flowRow(916,[
+        ["optional1","douyin-distill","选题 · 标题 · 封面","ext",-1,252,88],
+        ["optional2","Popost","链接解析 · 拆解","ext",-1,236,88],
+        ["optional3","video-replicate-studio","商业许可待核验","risk",-1,290,88]
+      ],{gap:70,chain:0});
+
+      hull(["r0","r1","r2"],"01  创作与音频能力","cloud");
+      hull(["r3","r4","r5"],"02  多场景视频生产","back");
+      hull(["r6"],"03  AI 智能剪辑","bus");
+      hull(["oss","r7","r8"],"04  资产与发布","db");
+      hull(["optional1","optional2","optional3"],
+        "05  可选补充能力 / 许可与接口待核验","ext");
+
+      bounds.h=1120;
+      break;
+    }
+  }
+}
+
+function snake(items,cols=4,pitch=200){
+  const width=323;
+  const gap=87;
+  items.forEach((it,i)=>{
+    const r=Math.floor(i/cols);
+    const c=r%2===0?i%cols:cols-1-i%cols;
+    N(it[0],70+c*(width+gap),50+r*pitch,
+      it[1],it[2],it[3],it[4]??-1,width,104);
+    if(i>0)E(items[i-1][0],it[0],"","back");
+  });
+}
+
+function getNode(id){
+  return nodes.find(n=>n.id===id);
+}
+
+function prepareDefinitions(){
+  const defs=svg("defs");
+  ["line","back","db","risk","cloud","front","bus","ext"]
+    .forEach(t=>{
+      const m=svg("marker",{
+        id:"arrow-"+t,
+        viewBox:"0 0 10 10",
+        refX:9,refY:5,
+        markerWidth:8,markerHeight:8,
+        orient:"auto-start-reverse"
+      },defs);
+      svg("path",{
+        d:"M 0 0 L 10 5 L 0 10 Z",
+        fill:color(t)
+      },m);
+    });
+
+  const p=svg("pattern",{
+    id:"exportDots",
+    width:26,height:26,
+    patternUnits:"userSpaceOnUse"
+  },defs);
+  svg("circle",{cx:3,cy:3,r:1.2,fill:color("grid")},p);
+}
+
+function zoneDraw(z){
+  const g=svg("g");
+  svg("rect",{
+    x:z.x,y:z.y,width:z.w,height:z.h,rx:15,
+    fill:color(z.type), "fill-opacity":.018,
+    stroke:color(z.type),
+    "stroke-width":1.5,
+    "stroke-dasharray":"7 6",
+    "stroke-opacity":.75
+  },g);
+
+  const w=measure(z.title)*14+35;
+  svg("rect",{
+    x:z.x+14,y:z.y+12,width:w,height:27,rx:8,
+    fill:color(z.type+"-bg"),
+    stroke:color(z.type),
+    "stroke-opacity":.4
+  },g);
+  text(z.x+25,z.y+31,z.title,14,color(z.type),650,g,"start");
+}
+
+function route(e){
+  if(e.points)return e.points;
+  const a=getNode(e.a),b=getNode(e.b);
+  if(!a||!b)return [];
+
+  const ax=a.x+a.w/2,ay=a.y+a.h/2;
+  const bx=b.x+b.w/2,by=b.y+b.h/2;
+
+  if(Math.abs(ay-by)<35){
+    const sign=bx>ax?1:-1;
+    let x1=ax+sign*a.w/2;
+    let x2=bx-sign*b.w/2;
+
+    if(e.dash||Math.abs(bx-ax)>Math.max(a.w,b.w)*1.7){
+      const yy=Math.min(a.y,b.y)-20;
+      return [[ax,a.y],[ax,yy],[bx,yy],[bx,b.y]];
+    }
+    return [[x1,ay],[x2,by]];
+  }
+
+  const sign=by>ay?1:-1;
+  const y1=ay+sign*a.h/2;
+  const y2=by-sign*b.h/2;
+
+  if(Math.abs(ax-bx)<3)return [[ax,y1],[bx,y2]];
+
+  if(Math.abs(by-ay)>320){
+    const k=(e.a.length+e.b.length)%4;
+    const side=ax+bx>bounds.w
+      ?bounds.w-16-k*22
+      :16+k*22;
+    const ys=y1+sign*30,ye=y2-sign*30;
+    return [
+      [ax,y1],[ax,ys],
+      [side,ys],[side,ye],
+      [bx,ye],[bx,y2]
+    ];
+  }
+
+  let mid=(y1+y2)/2;
+  if(Math.abs(ax-bx)>=3){
+    mid+=(((e.a.length+e.b.length)%3)-1)*9;
+  }
+  return [[ax,y1],[ax,mid],[bx,mid],[bx,y2]];
+}
+
+function roundedPath(points,r=9){
+  if(points.length<2)return "";
+  let d="M "+points[0].join(" ");
+  for(let i=1;i<points.length-1;i++){
+    const p=points[i-1],q=points[i],s=points[i+1];
+    const l1=Math.hypot(q[0]-p[0],q[1]-p[1]);
+    const l2=Math.hypot(s[0]-q[0],s[1]-q[1]);
+    if(!l1||!l2)continue;
+    const rr=Math.min(r,l1/2,l2/2);
+    const a=[
+      q[0]+(p[0]-q[0])*rr/l1,
+      q[1]+(p[1]-q[1])*rr/l1
+    ];
+    const b=[
+      q[0]+(s[0]-q[0])*rr/l2,
+      q[1]+(s[1]-q[1])*rr/l2
+    ];
+    d+=" L "+a.join(" ")+" Q "+q.join(" ")+" "+b.join(" ");
+  }
+  return d+" L "+points[points.length-1].join(" ");
+}
+
+function edgeDraw(e,i){
+  const points=route(e);
+  if(points.length<2)return;
+
+  const g=svg("g",{
+    class:"edge",
+    "data-index":i
+  });
+
+  svg("path",{
+    d:roundedPath(points),
+    fill:"none",
+    stroke:color(e.type),
+    "stroke-width":e.type==="back"?2.6:2,
+    "stroke-dasharray":e.dash?"7 7":"none",
+    "stroke-linecap":"round",
+    "stroke-linejoin":"round",
+    "marker-end":"url(#arrow-"+e.type+")"
+  },g);
+
+  if(!e.label)return;
+
+  let best=0,ab=null;
+  for(let j=1;j<points.length;j++){
+    const a=points[j-1],b=points[j];
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(len>best){best=len;ab=[a,b]}
+  }
+  if(!ab)return;
+
+  const a=ab[0],b=ab[1];
+  const vertical=Math.abs(a[0]-b[0])<2;
+  const w=measure(e.label)*13+19;
+  let x=(a[0]+b[0])/2;
+  let y=(a[1]+b[1])/2;
+
+  if(vertical)x+=w/2+9;
+  else y-=15;
+
+  x=Math.max(w/2+3,Math.min(bounds.w-w/2-3,x));
+
+  svg("rect",{
+    x:x-w/2,y:y-12,width:w,height:23,rx:11,
+    fill:color("paper"),stroke:color("border"),
+    "stroke-width":1.2
+  },g);
+  text(x,y+4,e.label,13,color(e.type),500,g);
+}
+
+function nodeDraw(n){
+  const g=svg("g",{
+    class:"node",
+    "data-id":n.id,
+    tabindex:0,
+    role:"button",
+    "aria-label":n.title+" "+n.sub
+  });
+
+  const x=n.x,y=n.y,w=n.w,h=n.h;
+
+  const title=svg("title",{},g);
+  title.textContent=n.title+" · "+n.sub;
+
+  svg("rect",{
+    x:x+1,y:y+4,width:w,height:h,
+    rx:14,fill:"#0f172a","fill-opacity":.045
+  },g);
+
+  svg("rect",{
+    x,y,width:w,height:h,rx:14,
+    class:"box",
+    fill:color(n.type+"-bg"),
+    stroke:color(n.type),
+    "stroke-width":2
+  },g);
+
+  const icons={
+    front:"◫",back:"‹›",cloud:"☁",db:"▤",
+    risk:"◇",bus:"≡",ext:"↗"
+  };
+
+  text(x+14,y+21,icons[n.type]||"◇",
+    17,color(n.type),700,g,"start");
+
+  if(n.repo>=0){
+    text(x+w-13,y+20,"↗",14,color(n.type),600,g,"end");
+  }
+
+  const titleSize=Math.max(10,
+    Math.min(18,(w-28)/Math.max(1,measure(n.title))));
+
+  text(x+w/2,y+h/2+(n.sub?-1:6),
+    n.title,titleSize,color("text"),700,g);
+
+  if(n.sub){
+    const subSize=Math.max(9,
+      Math.min(14,(w-22)/Math.max(1,measure(n.sub))));
+    text(x+w/2,y+h/2+24,n.sub,
+      subSize,color("muted"),450,g);
+  }
+
+  g.addEventListener("click",ev=>{
+    ev.stopPropagation();
+    selectNode(n.id);
+  });
+
+  g.addEventListener("keydown",ev=>{
+    if(ev.key==="Enter"||ev.key===" "){
+      ev.preventDefault();
+      selectNode(n.id);
+    }
+  });
+
+  g.addEventListener("mouseenter",()=>{
+    if(lensMode)highlight(n.id,false);
+  });
+
+  g.addEventListener("mouseleave",()=>{
+    if(lensMode){
+      if(selected)highlight(selected,pathMode);
+      else clearHighlight();
+    }
+  });
+}
+
+function render(){
+  graph.replaceChildren();
+  graph.setAttribute("width",bounds.w);
+  graph.setAttribute("height",bounds.h);
+  graph.setAttribute("viewBox",`0 0 ${bounds.w} ${bounds.h}`);
+
+  prepareDefinitions();
+  zones.forEach(zoneDraw);
+
+  if(view===6){
+    nodes.forEach(n=>{
+      svg("line",{
+        x1:n.x+n.w/2,y1:n.y+n.h,
+        x2:n.x+n.w/2,y2:bounds.h-30,
+        stroke:color("line"),
+        "stroke-opacity":.45,
+        "stroke-dasharray":"6 6",
+        "stroke-width":1.4
+      });
+    });
+  }
+
+  edges.forEach(edgeDraw);
+  nodes.forEach(nodeDraw);
+
+  startScan();
+  createFlows();
+
+  $("status").textContent=
+    `${nodes.length} 个节点 · ${edges.length} 条关系 · 拖拽 / 滚轮缩放`;
+
+  if(selected&&getNode(selected))highlight(selected,pathMode);
+}
+
+function renderNav(){
+  const nav=$("nav");
+  nav.replaceChildren();
+  views.forEach((v,i)=>{
+    if(categories[i]){
+      const label=document.createElement("div");
+      label.className="group";
+      label.textContent=categories[i];
+      nav.appendChild(label);
+    }
+
+    const b=document.createElement("button");
+    b.className="nav-item"+(i===view?" selected":"");
+    const num=document.createElement("span");
+    num.className="nav-num";
+    num.textContent=String(i+1).padStart(2,"0");
+    b.append(num,document.createTextNode(v[0]));
+    b.onclick=()=>{
+      switchView(i);
+      if(innerWidth<=900)$("sidebar").classList.add("closed");
+      requestAnimationFrame(fit);
+    };
+    nav.appendChild(b);
+  });
+}
+
+function switchView(i){
+  if(i<0||i>=views.length)return;
+  view=i;
+  selected=null;
+  $("detail").classList.remove("open");
+  $("viewTitle").textContent=
+    String(i+1).padStart(2,"0")+" / "+views[i][0];
+  $("viewDesc").textContent=views[i][1];
+
+  build(i);
+  renderNav();
+  render();
+  fit();
+
+  try{
+    history.replaceState(null,"","#view-"+(i+1));
+  }catch(e){}
+}
+
+function applyTransform(){
+  graph.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`;
+  $("zoomText").textContent=Math.round(scale*100)+"%";
+}
+
+let cameraTimer;
+function cameraTransaction(){
+  canvas.classList.add("is-camera-moving");
+  clearTimeout(cameraTimer);
+  cameraTimer=setTimeout(
+    ()=>canvas.classList.remove("is-camera-moving"),470
+  );
+}
+
+function fit(){
+  cameraTransaction();
+  const w=canvas.clientWidth;
+  const h=canvas.clientHeight;
+  if(w<10||h<10)return;
+  scale=Math.max(.035,Math.min(
+    (w-38)/bounds.w,
+    (h-130)/bounds.h,
+    1.4
+  ));
+  tx=(w-bounds.w*scale)/2;
+  ty=58+(h-120-bounds.h*scale)/2;
+  applyTransform();
+}
+
+function zoom(factor,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
+  const next=Math.max(.035,Math.min(4,scale*factor));
+  tx=x-(x-tx)*next/scale;
+  ty=y-(y-ty)*next/scale;
+  scale=next;
+  applyTransform();
+}
+
+function focusNode(id){
+  const n=getNode(id);
+  if(!n)return;
+  cameraTransaction();
+  scale=Math.max(scale,Math.min(1.2,canvas.clientWidth/(n.w+190)));
+  const avail=canvas.clientWidth>800?canvas.clientWidth-310:canvas.clientWidth;
+  tx=avail/2-(n.x+n.w/2)*scale;
+  ty=canvas.clientHeight/2-(n.y+n.h/2)*scale;
+  applyTransform();
+  selectNode(id);
+}
+
+function clearHighlight(){
+  graph.querySelectorAll(".node,.edge").forEach(el=>{
+    el.style.opacity="1";
+    el.classList.remove("selected");
+  });
+  syncNodeGlow();
+}
+
+function syncNodeGlow(){
+  graph.querySelectorAll(".node").forEach(el=>{
+    if(el.classList.contains("selected")||!el.dataset.flowNode){
+      el.style.removeProperty("--flow-node-name");
+    }else{
+      el.style.setProperty("--flow-node-name",el.dataset.flowNode);
+    }
+  });
+}
+
+function highlight(id,full){
+  const related=new Set([id]);
+
+  if(full){
+    for(const dir of ["a","b"]){
+      const other=dir==="a"?"b":"a";
+      const seen=new Set([id]);
+      const todo=[id];
+      while(todo.length){
+        const key=todo.pop();
+        edges.filter(e=>e[dir]===key&&!e.dash).forEach(e=>{
+          if(!seen.has(e[other])){
+            seen.add(e[other]);
+            related.add(e[other]);
+            todo.push(e[other]);
+          }
+        });
+      }
+    }
+  }else{
+    edges.forEach(e=>{
+      if(e.a===id)related.add(e.b);
+      if(e.b===id)related.add(e.a);
+    });
+  }
+
+  graph.querySelectorAll(".node").forEach(el=>{
+    const key=el.dataset.id;
+    el.style.opacity=related.has(key)?"1":".18";
+    el.classList.toggle("selected",key===id);
+  });
+
+  graph.querySelectorAll(".edge").forEach(el=>{
+    const e=edges[Number(el.dataset.index)];
+    el.style.opacity=
+      related.has(e.a)&&related.has(e.b)?"1":".1";
+  });
+
+  syncNodeGlow();
+}
+
+function addDetail(tag,content){
+  const el=document.createElement(tag);
+  el.textContent=content;
+  $("detailBody").appendChild(el);
+  return el;
+}
+
+function selectNode(id){
+  const n=getNode(id);
+  if(!n)return;
+
+  selected=id;
+  clearHighlight();
+  highlight(id,pathMode);
+
+  $("detailBody").replaceChildren();
+  addDetail("h4",typeNames[n.type]+" / NODE");
+  addDetail("h2",n.title);
+  addDetail("p",n.detail||n.sub||"系统功能节点");
+
+  if(n.repo>=0){
+    const r=repos[n.repo];
+    addDetail("h4","输入 INPUT");
+    addDetail("p",r.input);
+    addDetail("h4","输出 OUTPUT");
+    addDetail("p",r.output);
+    addDetail("h4","部署 DEPLOYMENT");
+    addDetail("p",r.deploy);
+    const link=addDetail("a","↗ 打开 GitHub 项目");
+    link.href=r.url;
+    link.target="_blank";
+    link.rel="noopener noreferrer";
+  }
+
+  const up=[...new Set(edges.filter(e=>e.b===id)
+    .map(e=>getNode(e.a)?.title).filter(Boolean))];
+  const down=[...new Set(edges.filter(e=>e.a===id)
+    .map(e=>getNode(e.b)?.title).filter(Boolean))];
+
+  if(up.length){
+    addDetail("h4","上游节点");
+    addDetail("p",up.join(" · "));
+  }
+
+  if(down.length){
+    addDetail("h4","下游节点");
+    addDetail("p",down.join(" · "));
+  }
+
+  addDetail("h4","当前视图");
+  addDetail("p",views[view][0]);
+
+  $("detail").classList.add("open");
+  $("detail").scrollTop=0;
+}
+
+function closeDetail(){
+  selected=null;
+  clearHighlight();
+  $("detail").classList.remove("open");
+}
+
+canvas.addEventListener("wheel",e=>{
+  if(e.target.closest("#detail,.tools,.legend"))return;
+  e.preventDefault();
+  const r=canvas.getBoundingClientRect();
+  zoom(Math.exp(-e.deltaY*.0015),
+    e.clientX-r.left,e.clientY-r.top);
+},{passive:false});
+
+canvas.addEventListener("pointerdown",e=>{
+  if(e.target.closest("button,.node,#detail,.tools,.legend"))return;
+  if(e.button!==0)return;
+  drag={x:e.clientX,y:e.clientY,tx,ty,moved:false};
+  canvas.setPointerCapture(e.pointerId);
+  canvas.classList.add("dragging");
+});
+
+canvas.addEventListener("pointermove",e=>{
+  if(!drag)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
+  tx=drag.tx+dx;
+  ty=drag.ty+dy;
+  applyTransform();
+});
+
+function finishDrag(e){
+  if(!drag)return;
+  if(!drag.moved)closeDetail();
+  drag=null;
+  canvas.classList.remove("dragging");
+  if(canvas.hasPointerCapture(e.pointerId)){
+    canvas.releasePointerCapture(e.pointerId);
+  }
+}
+
+canvas.addEventListener("pointerup",finishDrag);
+canvas.addEventListener("pointercancel",finishDrag);
+
+function notify(s){
+  clearTimeout(toastTimer);
+  $("toast").textContent=s;
+  $("toast").style.display="block";
+  toastTimer=setTimeout(()=>$("toast").style.display="none",3000);
+}
+
+$("menuBtn").onclick=()=>{
+  $("sidebar").classList.toggle("closed");
+  requestAnimationFrame(fit);
+};
+
+$("themeBtn").onclick=()=>{
+  const root=document.documentElement;
+  root.dataset.theme=root.dataset.theme==="dark"?"light":"dark";
+  try{
+    localStorage.setItem("video-arch-theme",root.dataset.theme);
+  }catch(e){}
+  render();
+};
+
+$("pathBtn").onclick=()=>{
+  pathMode=!pathMode;
+  $("pathBtn").classList.toggle("active",pathMode);
+  if(selected)highlight(selected,pathMode);
+  notify(pathMode?"路径模式：点击节点查看主线上下游":"邻接节点模式");
+};
+
+$("lensBtn").onclick=()=>{
+  lensMode=!lensMode;
+  $("lensBtn").classList.toggle("active",lensMode);
+  if(!lensMode){
+    clearHighlight();
+    if(selected)highlight(selected,pathMode);
+  }
+  notify(lensMode?"透镜开启：悬停聚焦关联节点":"透镜已关闭");
+};
+
+$("fitBtn").onclick=fit;
+$("zoomText").onclick=()=>{cameraTransaction();zoom(1/scale);};
+$("plusBtn").onclick=()=>{cameraTransaction();zoom(1.2);};
+$("minusBtn").onclick=()=>{cameraTransaction();zoom(1/1.2);};
+$("closeDetail").onclick=closeDetail;
+
+/* ===== Motion Governor：动态 / 静态统一开关 ===== */
+const motionQuery=matchMedia("(prefers-reduced-motion: reduce)");
+let motionLive=true;
+try{
+  motionLive=localStorage.getItem("video-arch-motion")!=="still";
+}catch(e){}
+
+function motionEffective(){
+  return motionLive&&!motionQuery.matches&&!document.hidden;
+}
+
+function applyMotion(){
+  const live=motionEffective();
+  const root=document.documentElement;
+  root.setAttribute("data-motion",live?"live":"still");
+  root.setAttribute("data-motion-capable",
+    motionQuery.matches?"false":"true");
+  $("motionBtn").classList.toggle("active",live);
+  $("motionBtn").title=motionQuery.matches
+    ?"系统已开启「减少动态」，动效保持关闭"
+    :"动态 / 静态切换";
+}
+
+$("motionBtn").onclick=()=>{
+  motionLive=!motionLive;
+  try{
+    motionLive
+      ?localStorage.removeItem("video-arch-motion")
+      :localStorage.setItem("video-arch-motion","still");
+  }catch(e){}
+  applyMotion();
+  notify(motionLive?"动效已开启：数据流中继动画":"动效已关闭：静态视图");
+};
+
+if(motionQuery.addEventListener){
+  motionQuery.addEventListener("change",applyMotion);
+}
+document.addEventListener("visibilitychange",applyMotion);
+applyMotion();
+
+$("helpBtn").onclick=()=>{
+  alert(
+    "云剪 AI · 架构图操作说明\n\n"+
+    "鼠标滚轮：缩放画布\n"+
+    "拖动空白区域：移动画布\n"+
+    "点击节点：查看职责与上下游\n"+
+    "路径：高亮主线上下游\n"+
+    "透镜：悬停聚焦邻接节点\n"+
+    "动效：开关数据流中继动画\n"+
+    "双击空白：适配窗口\n"+
+    "← / →：切换视图\n"+
+    "F：适配窗口\n"+
+    "Esc：关闭详情\n"+
+    "/：搜索全部视图\n\n"+
+    "实线：主要关系\n"+
+    "虚线：备用、反馈或可选关系\n"+
+    "彗星流向：信号沿主线中继传递"
+  );
+};
+
+canvas.addEventListener("dblclick",e=>{
+  if(!e.target.closest(".node,#detail,.tools"))fit();
+});
+
+$("fullBtn").onclick=async()=>{
+  try{
+    if(document.fullscreenElement){
+      await document.exitFullscreen();
+    }else if(document.documentElement.requestFullscreen){
+      await document.documentElement.requestFullscreen();
+    }else{
+      notify("请使用浏览器全屏功能");
+    }
+  }catch(e){
+    notify("当前浏览器环境限制全屏操作");
+  }
+};
+
+/* ===== 动效调度器（移植自 archify relay 规范） =====
+   每条边一列彗星（wake / glow / tail / head）+ 抵达涟漪，
+   下游边在上游节点被信号抵达后才出发，读者看到的是
+   图所描述的路径，而不是所有边同时闪烁。 */
+
+const RELAY={
+  speed:280,
+  minTravel:.42,
+  maxTravel:1.5,
+  handoff:.1,
+  maxSpan:9,
+  land:.9,
+  rest:1.4,
+  minCycle:3.6
+};
+
+function startScan(){
+  canvas.classList.remove("scan");
+  void canvas.offsetWidth;
+  if(motionEffective())canvas.classList.add("scan");
+}
+
+function createFlows(){
+  graph.querySelectorAll(".ambient-edge-flow")
+    .forEach(el=>el.remove());
+  const prevStyle=document.querySelector(
+    "style[data-ambient-flow-keyframes]");
+  if(prevStyle)prevStyle.remove();
+
+  const records=[];
+
+  graph.querySelectorAll(".edge").forEach(g=>{
+    const shape=g.querySelector("path");
+    if(!shape)return;
+    const d=shape.getAttribute("d");
+    if(!d)return;
+
+    const edge=edges[Number(g.dataset.index)];
+    let anchor=g;
+
+    const addPath=cls=>{
+      const p=document.createElementNS(NS,"path");
+      p.setAttribute("d",d);
+      p.setAttribute("class","ambient-edge-flow ambient-flow-"+cls);
+      p.setAttribute("aria-hidden","true");
+      g.parentNode.insertBefore(p,anchor.nextSibling);
+      anchor=p;
+      return p;
+    };
+
+    const wake=addPath("wake");
+    let len=0;
+    try{len=wake.getTotalLength();}catch(e){}
+
+    if(!(len>2)){
+      wake.remove();
+      return;
+    }
+
+    const record={
+      index:records.length,
+      len,
+      from:edge?edge.a:"",
+      to:edge?edge.b:"",
+      travel:Math.min(RELAY.maxTravel,
+        Math.max(RELAY.minTravel,len/RELAY.speed)),
+      depart:0,
+      active:false,
+      layers:[],
+      dashed:!!(edge&&edge.dash)
+    };
+    records.push(record);
+
+    wake.style.setProperty("--flow-dasharray",
+      record.dashed?"7 7":len.toFixed(1)+" "+len.toFixed(1));
+
+    const headLen=Math.min(14,Math.max(7,len*.03));
+    const trail=len>=120
+      ?{pattern:"2.5 2 4 3 5.5 4.5 8 "+(len-30).toFixed(1),length:30}
+      :(len>=60
+        ?{pattern:"3 3 7 "+(len-13).toFixed(1),length:13}
+        :{pattern:"5 "+Math.max(4,len-5).toFixed(1),length:5});
+
+    record.layers.push(
+      {flow:wake,kind:"wake",dash:len,shift:0},
+      {flow:addPath("glow"),kind:"comet",
+        dash:headLen*1.6,shift:headLen*.3},
+      {flow:addPath("tail"),kind:"comet",
+        dash:trail.length,shift:trail.length-headLen,
+        dasharray:trail.pattern},
+      {flow:addPath("head"),kind:"comet",dash:headLen,shift:0}
+    );
+
+    let end=null;
+    try{end=wake.getPointAtLength(len);}catch(e){}
+    if(end){
+      const ripple=document.createElementNS(NS,"circle");
+      ripple.setAttribute("cx",end.x.toFixed(1));
+      ripple.setAttribute("cy",end.y.toFixed(1));
+      ripple.setAttribute("r","2");
+      ripple.setAttribute("class",
+        "ambient-edge-flow ambient-flow-ripple");
+      ripple.setAttribute("aria-hidden","true");
+      g.parentNode.insertBefore(ripple,anchor.nextSibling);
+      record.ripple=ripple;
+    }
+  });
+
+  if(!records.length)return;
+
+  const windows=Object.create(null);
+  planRelay(records,windows);
+
+  let span=records.reduce(
+    (m,r)=>r.active?Math.max(m,r.depart+r.travel):m,0);
+  span=scalePlan(records,windows,span);
+
+  const active=records.filter(r=>r.active);
+  if(!active.length)return;
+
+  const cycle=Math.max(RELAY.minCycle,span+RELAY.land+RELAY.rest);
+  writeFlowKeyframes(active,windows,cycle);
+
+  graph.style.setProperty("--flow-cycle",cycle.toFixed(3)+"s");
+
+  active.forEach(r=>{
+    r.layers.forEach(layer=>{
+      const f=layer.flow;
+      f.style.setProperty("--flow-len",r.len.toFixed(1)+"px");
+      f.style.setProperty("--flow-delay",r.depart.toFixed(3)+"s");
+      f.style.setProperty("--flow-dash",layer.dash.toFixed(1)+"px");
+      f.style.setProperty("--flow-shift",layer.shift.toFixed(1)+"px");
+      f.style.setProperty("--flow-name",
+        "archify-relay-"+layer.kind+"-"+r.index);
+      if(layer.dasharray){
+        f.style.setProperty("--flow-dasharray",layer.dasharray);
+      }
+    });
+
+    if(r.ripple){
+      r.ripple.style.setProperty("--flow-delay",
+        (r.depart+r.travel).toFixed(3)+"s");
+      r.ripple.style.setProperty("--flow-name",
+        "archify-relay-ripple");
+    }
+  });
+
+  const nodeEls={};
+  graph.querySelectorAll(".node").forEach((el,i)=>{
+    nodeEls[el.dataset.id]=el;
+    el.style.setProperty("--step",Math.min(i,24));
+  });
+
+  Object.keys(windows).forEach(id=>{
+    const el=nodeEls[id];
+    const name=windows[id].keyframes;
+    if(!el||!name)return;
+    el.dataset.flowNode=name;
+    if(!el.classList.contains("selected")){
+      el.style.setProperty("--flow-node-name",name);
+    }
+  });
+}
+
+function planRelay(records,windows){
+  const arrive=Object.create(null);
+  const seeded=Object.create(null);
+  const targets=Object.create(null);
+
+  records.forEach(r=>{
+    if(r.from!==r.to)targets[r.to]=true;
+  });
+
+  function seed(id){
+    if(arrive[id]!==undefined)return;
+    arrive[id]=0;
+    seeded[id]=true;
+  }
+
+  function relax(){
+    const settled=Object.create(null);
+    for(;;){
+      let next=null;
+      Object.keys(arrive).forEach(id=>{
+        if(!settled[id]&&(next===null||arrive[id]<arrive[next])){
+          next=id;
+        }
+      });
+      if(next===null)return;
+      settled[next]=true;
+      const depart=arrive[next]+(seeded[next]?0:RELAY.handoff);
+      records.forEach(r=>{
+        if(r.from!==next)return;
+        const at=depart+r.travel;
+        if(arrive[r.to]===undefined||at<arrive[r.to]){
+          arrive[r.to]=at;
+        }
+      });
+    }
+  }
+
+  records.forEach(r=>{if(!targets[r.from])seed(r.from);});
+  relax();
+
+  for(;;){
+    const orphan=records
+      .filter(r=>arrive[r.from]===undefined)
+      .sort((a,b)=>a.index-b.index)[0];
+    if(!orphan)break;
+    seed(orphan.from);
+    relax();
+  }
+
+  records.forEach(r=>{
+    r.depart=arrive[r.from]+(seeded[r.from]?0:RELAY.handoff);
+    r.active=true;
+  });
+
+  Object.keys(arrive).forEach(id=>{
+    (windows[id]=windows[id]||[])
+      .push({start:arrive[id],end:arrive[id]});
+  });
+}
+
+function scalePlan(records,windows,span){
+  const scale=span>RELAY.maxSpan?RELAY.maxSpan/span:1;
+  if(scale===1)return span;
+  records.forEach(r=>{
+    if(!r.active)return;
+    r.depart*=scale;
+    r.travel*=scale;
+  });
+  Object.keys(windows).forEach(id=>{
+    windows[id].forEach(w=>{
+      w.start*=scale;
+      w.end*=scale;
+    });
+  });
+  return span*scale;
+}
+
+function writeFlowKeyframes(records,windows,cycle){
+  const at=s=>(Math.min(100,Math.max(0,s/cycle*100)))
+    .toFixed(3)+"%";
+  const ease="animation-timing-function:cubic-bezier(0.45,0.05,0.35,1);";
+
+  const rules=[
+    "@keyframes archify-relay-ripple{",
+    "  0%{r:2px;opacity:var(--flow-peak,.6)}",
+    "  "+at(.75)+",100%{r:20px;opacity:0}",
+    "}"
+  ];
+
+  records.forEach(r=>{
+    const t=r.travel;
+    rules.push(
+      "@keyframes archify-relay-comet-"+r.index+"{",
+      "  0%{stroke-dashoffset:calc(var(--flow-len,0px) + var(--flow-shift,0px));opacity:0;"+ease+"}",
+      "  "+at(Math.min(.12,t*.2))+"{opacity:var(--flow-peak,.9)}",
+      "  "+at(t)+"{stroke-dashoffset:var(--flow-shift,0px);opacity:var(--flow-peak,.9)}",
+      "  "+at(t+.16)+",100%{stroke-dashoffset:var(--flow-shift,0px);opacity:0}",
+      "}",
+      "@keyframes archify-relay-wake-"+r.index+"{",
+      r.dashed
+        ?"  0%,"+at(t*.3)+"{opacity:0}"
+        :"  0%{stroke-dashoffset:var(--flow-len,0px);opacity:var(--flow-peak,.3);"+ease+"}",
+      r.dashed
+        ?"  "+at(t)+"{opacity:var(--flow-peak,.3)}"
+        :"  "+at(t)+"{stroke-dashoffset:0px;opacity:var(--flow-peak,.3)}",
+      "  "+at(t+.9)+",100%{stroke-dashoffset:0px;opacity:0}",
+      "}"
+    );
+  });
+
+  const base="filter:none;";
+  const glow="filter:drop-shadow(0 0 10px var(--accent));";
+
+  Object.keys(windows).forEach((id,i)=>{
+    const merged=[];
+    windows[id].slice().sort((a,b)=>a.start-b.start)
+      .forEach(w=>{
+        const peakEnd=Math.max(w.end,w.start+.42);
+        const last=merged[merged.length-1];
+        if(last&&w.start<=last.peakEnd+.78){
+          last.peakEnd=Math.max(last.peakEnd,peakEnd);
+        }else{
+          merged.push({start:w.start,peakEnd});
+        }
+      });
+
+    const frames=["  0%,100%{"+base+"}"];
+    merged.forEach(w=>{
+      frames.push(
+        "  "+at(w.start)+"{"+base+"}",
+        "  "+at(w.start+.12)+","+at(w.peakEnd)+"{"+glow+"}",
+        "  "+at(w.peakEnd+.78)+"{"+base+"}"
+      );
+    });
+
+    rules.push(
+      "@keyframes archify-relay-node-"+i+"{"+frames.join("")+"}");
+    windows[id].keyframes="archify-relay-node-"+i;
+  });
+
+  const style=document.createElement("style");
+  style.setAttribute("data-ambient-flow-keyframes","true");
+  style.textContent=rules.join("\n");
+  document.head.appendChild(style);
+}
+
+function createIndex(){
+  allIndex=[];
+  for(let i=0;i<views.length;i++){
+    build(i);
+    nodes.forEach(n=>{
+      const r=n.repo>=0?repos[n.repo]:null;
+      allIndex.push({
+        view:i,id:n.id,title:n.title,
+        keywords:[n.title,n.sub,r?.name||"",
+          r?.title||"",views[i][0]].join(" ").toLowerCase()
+      });
+    });
+  }
+}
+
+$("search").addEventListener("input",e=>{
+  const q=e.target.value.trim().toLowerCase();
+  const box=$("searchResults");
+  box.replaceChildren();
+
+  if(!q){
+    box.style.display="none";
+    return;
+  }
+
+  const items=allIndex.filter(n=>n.keywords.includes(q)).slice(0,35);
+
+  items.forEach(n=>{
+    const b=document.createElement("button");
+    b.textContent=n.title;
+    const s=document.createElement("small");
+    s.textContent=String(n.view+1).padStart(2,"0")+" / "+views[n.view][0];
+    b.appendChild(s);
+
+    b.onclick=()=>{
+      switchView(n.view);
+      focusNode(n.id);
+      box.style.display="none";
+      $("search").value="";
+    };
+    box.appendChild(b);
+  });
+
+  if(!items.length){
+    const b=document.createElement("button");
+    b.textContent="没有匹配节点";
+    box.appendChild(b);
+  }
+  box.style.display="block";
+});
+
+document.addEventListener("click",e=>{
+  if(!e.target.closest("#search,#searchResults")){
+    $("searchResults").style.display="none";
+  }
+});
+
+window.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){
+    closeDetail();
+    $("searchResults").style.display="none";
+    $("search").blur();
+    return;
+  }
+
+  if(e.target.tagName==="INPUT")return;
+
+  if(e.key==="ArrowRight")switchView((view+1)%views.length);
+  if(e.key==="ArrowLeft")switchView((view+views.length-1)%views.length);
+  if(e.key.toLowerCase()==="f")fit();
+  if(e.key==="+"){cameraTransaction();zoom(1.2);}
+  if(e.key=="-"){cameraTransaction();zoom(1/1.2);}
+
+  if(e.key==="/"){
+    e.preventDefault();
+    $("search").focus();
+  }
+});
+
+function exportSVGString(){
+  const clone=graph.cloneNode(true);
+  clone.removeAttribute("style");
+  clone.setAttribute("xmlns",NS);
+  clone.setAttribute("width",bounds.w);
+  clone.setAttribute("height",bounds.h+85);
+  clone.setAttribute("viewBox",`0 -85 ${bounds.w} ${bounds.h+85}`);
+
+  clone.querySelectorAll(".node,.edge").forEach(el=>{
+    el.removeAttribute("style");
+    el.classList.remove("selected");
+  });
+
+  clone.querySelectorAll(".ambient-edge-flow").forEach(el=>{
+    el.remove();
+  });
+
+  const bg=document.createElementNS(NS,"rect");
+  bg.setAttribute("x",0);
+  bg.setAttribute("y",-85);
+  bg.setAttribute("width",bounds.w);
+  bg.setAttribute("height",bounds.h+85);
+  bg.setAttribute("fill",color("paper"));
+
+  clone.insertBefore(bg,clone.firstChild);
+
+  const dots=bg.cloneNode(true);
+  dots.setAttribute("fill","url(#exportDots)");
+  clone.insertBefore(dots,bg.nextSibling);
+
+  text(45,-46,
+    "云剪 AI  /  "+views[view][0],
+    23,color("text"),700,clone,"start");
+
+  text(45,-16,
+    views[view][1],
+    14,color("muted"),400,clone,"start");
+
+  return new XMLSerializer().serializeToString(clone);
+}
+
+function download(blob,name){
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download=name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+
+$("svgBtn").onclick=()=>{
+  const body=exportSVGString();
+  download(new Blob([body],{
+    type:"image/svg+xml;charset=utf-8"
+  }),"云剪AI-"+views[view][0]+".svg");
+  notify("已生成 SVG 矢量图");
+};
+
+$("pngBtn").onclick=()=>{
+  const xml=exportSVGString();
+  const blob=new Blob([xml],{type:"image/svg+xml;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const image=new Image();
+
+  image.onload=()=>{
+    const c=document.createElement("canvas");
+    const ratio=Math.min(2,6000/Math.max(bounds.w,bounds.h+85));
+    c.width=Math.round(bounds.w*ratio);
+    c.height=Math.round((bounds.h+85)*ratio);
+
+    const ctx=c.getContext("2d");
+    ctx.fillStyle=color("paper");
+    ctx.fillRect(0,0,c.width,c.height);
+    ctx.drawImage(image,0,0,c.width,c.height);
+
+    c.toBlob(b=>{
+      if(b){
+        download(b,"云剪AI-"+views[view][0]+".png");
+        notify("已生成 PNG 图片");
+      }else{
+        notify("PNG 生成失败，请使用 SVG 导出");
+      }
+    },"image/png");
+
+    URL.revokeObjectURL(url);
+  };
+
+  image.onerror=()=>{
+    URL.revokeObjectURL(url);
+    notify("PNG 导出失败，请使用 SVG 导出");
+  };
+
+  image.src=url;
+};
+
+let resizeTimer;
+window.addEventListener("resize",()=>{
+  clearTimeout(resizeTimer);
+  resizeTimer=setTimeout(fit,100);
+});
+
+if(innerWidth<=900){
+  $("sidebar").classList.add("closed");
+}
+
+createIndex();
+
+const hashView=Number(
+  (location.hash.match(/^#view-(\d+)$/)||[])[1]
+);
+
+switchView(hashView>=1&&hashView<=14?hashView-1:0);
+requestAnimationFrame(fit);
+
+</script>
+
+</body>
+</html>
