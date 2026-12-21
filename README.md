@@ -86,3 +86,9 @@ server/scripts/m11_verify.sh
 - [开发日志](docs/00-开发日志.md)
 
 分支：`dev`；不修改 `main`。每阶段自测、记录证据后推送 `origin/dev`。
+
+### 用户选定平替的最新状态
+
+- 不再使用 Apple TTS/Vision 或自制模板/启发式作为可用平替。
+- 已实现 DeepSeek 官方云 API 的 N04/N19 适配器并用本地假服务测试协议/缺密钥阻断；需在本机 worker 环境设置 `DEEPSEEK_API_KEY` 才能真实调用，密钥不入仓。
+- 待实测/准入：sherpa-onnx 官方 ASR 与中文 VITS、Piper 中文 voice 对比、rembg/U²-Net + Real-ESRGAN/Waifu2x ncnn；本地不跑扩散，云端图像/视频等待用户提供接口文档。详见 [用户选定平替实施方案](docs/20261221-M2用户选定平替实施方案.md)。

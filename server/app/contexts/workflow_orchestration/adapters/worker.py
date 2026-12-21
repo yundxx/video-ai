@@ -25,6 +25,7 @@ from app.contexts.rights_governance.domain.authorization import effective_grant_
 from app.contexts.workspace_assets.adapters.object_storage import LocalObjectStorage
 from app.contexts.workspace_assets.adapters.persistence.workspace_models import WorkspaceAssetModel, WorkspaceAssetVersionModel, WorkspaceProjectModel, WorkspaceVideoModel, VideoSourceModel
 from app.contexts.workflow_orchestration.adapters.media_renderer import render_timeline
+from app.contexts.workflow_orchestration.adapters.cloud_llm import CloudLLMNotConfigured, deepseek_client
 from app.contexts.workflow_orchestration.adapters.persistence.models import (
     StageAttemptModel, StageTaskModel, WorkflowArtifactModel, WorkflowDefinitionModel, WorkflowRevisionModel, WorkflowRunModel,
     ZeroCostAuthorizationModel,
@@ -283,10 +284,8 @@ class WorkflowWorker:
         # upstream open-source model/version passes provenance + evaluation admission.
         quarantined = {
             "N03": "community_oss_asr_or_subtitle_adapter_not_admitted",
-            "N04": "community_oss_copywriting_model_not_admitted",
             "N06": "community_oss_tts_model_not_admitted",
             "N11": "community_oss_editing_model_not_admitted",
-            "N19": "community_oss_strategy_model_not_admitted",
         }
         if code in quarantined:
             raise StageBlocked(quarantined[code] + ": no upstream-validated open-source adapter has passed the acceptance suite")
@@ -302,12 +301,22 @@ class WorkflowWorker:
                     "caption_policy": "proportional_to_screen_duration", "model_status": "not_used_free_alternative"}, None, "local_script_aligner"
         if code == "N04":
             title = data["run_title"]
-            narration = _free_narration(run_input, title)
-            keywords = [p.strip() for p in re.split(r"[，,。.!！?？；;、\s]+", str(run_input.get("idea") or title)) if p.strip()][:5]
-            return {"script": {"title": title, "narration": narration, "scenes": 1, "keywords": keywords,
-                                "hook": narration[:16], "cta": "关注并收藏，下一条继续讲清重点。"},
-                    "engine": "local_template_copywriter", "free_local_alternative": True, "substitutes": "third_party_llm",
-                    "generated_by_neural_model": False, "model_status": "not_used_free_alternative"}, None, "local_template_copywriter"
+            idea = str(run_input.get("idea") or run_input.get("theme") or title)[:1000]
+            try:
+                result = deepseek_client.complete(
+                    "你是短视频文案助手。只返回JSON对象，字段 title(string)、narration(string, 80-180个中文字符)、hook(string)、cta(string)、keywords(string数组,3-5项)。不要虚构事实，不要输出Markdown。",
+                    f"标题：{title}\n创意：{idea}",
+                )
+            except CloudLLMNotConfigured as exc:
+                raise StageBlocked("cloud_llm_not_configured: set DEEPSEEK_API_KEY in the worker environment") from exc
+            script = result["data"]
+            if not isinstance(script.get("narration"), str) or not script["narration"].strip():
+                raise RuntimeError("deepseek_script_missing_narration")
+            script.setdefault("title", title)
+            script.setdefault("keywords", [])
+            return {"script": script, "engine": "deepseek_official_api", "provider": result["provider"],
+                    "model": result["model"], "usage": result["usage"], "external_network": True,
+                    "generated_by_neural_model": True, "model_status": "cloud_api_generated"}, None, "deepseek_official_api"
         if code == "N06":
             helper = Path(__file__).resolve().parents[5] / ".tools" / "bin" / "cloudcut-tts"
             if not helper.is_file():
@@ -393,21 +402,22 @@ class WorkflowWorker:
         if code == "N18":
             return {"metrics": {"views": 0, "engagement": 0, "simulated": True}, "engine": "dry_run"}, None, "dry_run"
         if code == "N19":
-            metrics = run_input.get("metrics") if isinstance(run_input.get("metrics"), dict) else {}
-            views = float(metrics.get("views", 0) or 0)
-            engagement = float(metrics.get("engagement", 0) or 0)
-            recommendations = []
-            if views <= 0:
-                recommendations.append("当前为无真实回流 Dry-run：先确认授权的发布渠道，再建立真实观看基线。")
-            if views > 0 and engagement / views < 0.03:
-                recommendations.append("互动率偏低：优先缩短开头、增强首屏利益点并加入明确行动号召。")
-            if views > 0 and engagement / views >= 0.03:
-                recommendations.append("互动表现较好：复用当前选题结构，保持稳定更新并测试新封面。")
-            recommendations.append("每轮仅替换一个变量（标题、字幕或封面），保留本机可比较的回执。")
-            return {"strategy": recommendations[0], "recommendations": recommendations,
-                    "engine": "local_heuristic_strategy", "free_local_alternative": True, "substitutes": "third_party_llm",
-                    "generated_by_neural_model": False, "model_status": "not_used_free_alternative",
-                    "input_metrics": {"views": views, "engagement": engagement}}, None, "local_heuristic_strategy"
+            metrics = run_input.get("metrics") or {"views": 0, "engagement": 0, "simulated": True}
+            try:
+                result = deepseek_client.complete(
+                    "你是短视频数据复盘助手。只返回JSON对象：strategy(string), recommendations(string数组，2-5条可执行建议)。若指标为0或模拟值，必须明确先获取真实数据，不夸大因果。不要输出Markdown。",
+                    "指标：" + json.dumps(metrics, ensure_ascii=False) + "\n主题：" + str(run_input.get("idea") or data["run_title"]),
+                    temperature=0.2,
+                )
+            except CloudLLMNotConfigured as exc:
+                raise StageBlocked("cloud_llm_not_configured: set DEEPSEEK_API_KEY in the worker environment") from exc
+            advice = result["data"]
+            if not isinstance(advice.get("recommendations"), list) or not advice["recommendations"]:
+                raise RuntimeError("deepseek_strategy_missing_recommendations")
+            return {"strategy": str(advice.get("strategy", advice["recommendations"][0])), "recommendations": advice["recommendations"],
+                    "engine": "deepseek_official_api", "provider": result["provider"], "model": result["model"],
+                    "usage": result["usage"], "external_network": True, "generated_by_neural_model": True,
+                    "model_status": "cloud_api_generated", "input_metrics": metrics}, None, "deepseek_official_api"
         return {"passthrough": True, "stage": code}, None, "local_rule"
 
     def _run_python_node(self, node: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
