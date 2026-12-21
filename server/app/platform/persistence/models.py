@@ -30,6 +30,19 @@ from app.contexts.rights_governance.adapters.models import (  # noqa: F401
     AuthorizationGrantEventModel,
     AuthorizationGrantModel,
 )
+from app.contexts.workflow_orchestration.adapters.persistence.models import (  # noqa: F401
+    PublishPackageModel,
+    PublishPlanModel,
+    PublishReceiptModel,
+    ReviewDecisionModel,
+    StageAttemptModel,
+    StageTaskModel,
+    WorkflowArtifactModel,
+    WorkflowDefinitionModel,
+    WorkflowRevisionModel,
+    WorkflowRunModel,
+    ZeroCostAuthorizationModel,
+)
 from app.db import Base, utcnow
 from app.shared_kernel.ids import new_id
 

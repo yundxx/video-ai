@@ -111,6 +111,7 @@ public final class AppServices: @unchecked Sendable {
     public let budgets: BudgetRepository
     public let system: SystemRepository
     public let workspace: WorkspaceRepository
+    public let workflow: WorkflowRepository
 
     public init(client: APIClient) {
         self.client = client
@@ -118,5 +119,6 @@ public final class AppServices: @unchecked Sendable {
         self.budgets = BudgetRepository(client: client)
         self.system = SystemRepository(client: client)
         self.workspace = WorkspaceRepository(client: client)
+        self.workflow = WorkflowRepository(client: client)
     }
 }

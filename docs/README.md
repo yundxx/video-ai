@@ -33,6 +33,14 @@
 - [M1.1 最终全量门禁日志（M11_VERIFY_OK）](evidence/m11-verify.log)
 - [M1.1 真实 XCTest 套件输出（11 tests, 0 failures）](evidence/m11-xctest.log)
 - [M1.1 原生 GUI 实测观察摘录](evidence/m11-native-observations.md)；截帧 `evidence/m11-native-*.webp`（10 张，见验收报告对照表）
+- [M2 需求计划与验收清单（IN PROGRESS）](20261221-M2工作流渲染编排与本地AI-需求计划与验收清单.md)
+- [M2 阶段记录：后端工作流/FFmpeg/Dry-run/原生页面/真实阻塞](20261221-M2阶段记录-后端工作流与DryRun.md)
+- [M2 阻塞交付说明（非最终验收）](20261221-M2阻塞交付说明.md)
+- [M2 收尾报告：BLOCKED 检查点，不是验收通过](20261221-M2收尾报告.md)
+- [M2 后端部分门禁日志（PARTIAL，不是最终验收）](evidence/m2-backend-partial-verify.log)
+- [M2 XCTest（12 tests, 0 failures）](evidence/m2-xctest.log)
+- M2 原生截帧：`evidence/m2-native-*.webp`（工作流、运行详情、任务中心、发布列表/详情、草稿编排画布）
+- [M2 原生 NSSavePanel 导出副本（真实落盘，SHA 与不可变最终成片一致）](evidence/m2-native-export-accepted.mp4)
 
 ## 现有首轮工程说明
 

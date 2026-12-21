@@ -148,4 +148,24 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(object["asset_version_id"] as? String, "ver2")
         XCTAssertNil(object["valid_until"])
     }
+
+    func testM2WorkflowRunTaskAndReviewDTOsDecodeAndEncodeInput() throws {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let json = #"{"id":"run1","project_id":"p1","video_id":"v1","definition_id":"d1","definition_version":1,"title":"M2 运行","status":"waiting_review","current_revision":1,"error_message":null,"created_at":"t0","completed_at":null,"revision":{"id":"rev1","run_id":"run1","revision_number":1,"parent_revision_id":null,"trigger_type":"initial","trigger_reason":"","input_json":{"idea":"咖啡"},"created_at":"t0"},"tasks":[{"id":"task1","run_id":"run1","revision_id":"rev1","node_key":"N05","stage_code":"N05","stage_name":"脚本审核","status":"waiting_review","attempt":1,"max_attempts":3,"input_revision":1,"output_json":{"gate":"N05"},"lease_owner":null,"lease_token":1,"created_at":"t0","updated_at":"t1","error_code":null,"error_message":null}],"artifacts":[{"id":"art1","run_id":"run1","revision_id":"rev1","task_id":"task1","kind":"video_rough","name":"n09.mp4","mime_type":"video/mp4","size_bytes":7737,"sha256":"abc","metadata_json":{"fps":24},"created_at":"t1"}],"reviews":[{"id":"rv1","task_id":"task1","artifact_id":"art1","revision_id":"rev1","decision":"approved","reason":"","decided_by":"u1","created_at":"t2"}]}"#
+        let run = try decoder.decode(WorkflowRunDetailDTO.self, from: Data(json.utf8))
+        XCTAssertEqual(run.id, "run1")
+        XCTAssertEqual(run.currentRevision, 1)
+        XCTAssertEqual(run.tasks.first?.stageCode, "N05")
+        XCTAssertEqual(run.tasks.first?.status, "waiting_review")
+        XCTAssertEqual(run.tasks.first?.attempt, 1)
+        XCTAssertEqual(run.artifacts.first?.sizeBytes, 7737)
+        XCTAssertEqual(run.reviews.first?.decision, "approved")
+        let request = WorkflowRunCreateRequest(title: "M2", inputJson: ["idea": .string("咖啡"), "timeline": .object(["fps": .number(24)])])
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        let encoded = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder.encode(request)) as? [String: Any])
+        XCTAssertEqual(encoded["title"] as? String, "M2")
+        XCTAssertNotNil(encoded["input_json"])
+    }
 }

@@ -8,6 +8,8 @@ struct AppShellView: View {
     @State private var selection: AppSection = .overview
     @StateObject private var budgets: BudgetViewModel
     @StateObject private var workspace: WorkspaceViewModel
+    @StateObject private var workflow: WorkflowViewModel
+    @StateObject private var publishing: PublishingViewModel
 
     init(session: SessionViewModel, services: AppServices, profile: MeDTO) {
         self.session = session
@@ -15,6 +17,8 @@ struct AppShellView: View {
         self.profile = profile
         _budgets = StateObject(wrappedValue: BudgetViewModel(repository: services.budgets))
         _workspace = StateObject(wrappedValue: WorkspaceViewModel(repository: services.workspace))
+        _workflow = StateObject(wrappedValue: WorkflowViewModel(repository: services.workflow))
+        _publishing = StateObject(wrappedValue: PublishingViewModel(repository: services.workflow))
     }
 
     var body: some View {
@@ -41,13 +45,19 @@ struct AppShellView: View {
         .background(CCPalette.canvas)
         .environmentObject(budgets)
         .environmentObject(workspace)
+        .environmentObject(workflow)
+        .environmentObject(publishing)
         .task(id: profile.activeTenantId) {
             workspace.reset()
+            workflow.reset()
+            publishing.reset()
             await budgets.load()
             await workspace.loadProjects()
             await workspace.loadAssets()
             await workspace.loadOverview()
             await workspace.loadMembers(role: profile.role)
+            await workflow.reload()
+            await publishing.reload()
         }
     }
 }
@@ -208,15 +218,15 @@ private struct ContentRouter: View {
         case .projects:
             ProjectsView(profile: profile)
         case .workflows:
-            WorkflowView(system: services.system)
+            WorkflowView(profile: profile)
         case .assets:
             AssetsView(profile: profile)
         case .tasks:
             TasksView()
         case .reviews:
-            ReviewsView()
+            ReviewsView(profile: profile)
         case .publishing:
-            PublishingView()
+            PublishingView(profile: profile)
         case .analytics:
             AnalyticsView()
         case .capabilities:

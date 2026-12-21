@@ -15,7 +15,8 @@ extension AppModelTests {
             ("testWorkspacePermissionsMatchConfirmedM1Matrix", testWorkspacePermissionsMatchConfirmedM1Matrix),
             ("testWorkspaceProjectVideoAssetAndGrantDTOsDecode", testWorkspaceProjectVideoAssetAndGrantDTOsDecode),
             ("testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear", testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear),
-            ("testM11AssetVersionSourceDTOsAndVersionBoundGrantEncoding", testM11AssetVersionSourceDTOsAndVersionBoundGrantEncoding)
+            ("testM11AssetVersionSourceDTOsAndVersionBoundGrantEncoding", testM11AssetVersionSourceDTOsAndVersionBoundGrantEncoding),
+            ("testM2WorkflowRunTaskAndReviewDTOsDecodeAndEncodeInput", testM2WorkflowRunTaskAndReviewDTOsDecodeAndEncodeInput)
         ]
     }
 }

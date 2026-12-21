@@ -15,6 +15,7 @@ from .interfaces.http.routers.auth import router as auth_router
 from .interfaces.http.routers.budgets import router as budget_router
 from .interfaces.http.routers.system import router as system_router
 from .interfaces.http.routers.workspace import router as workspace_router
+from .interfaces.http.routers.workflow import router as workflow_router
 
 
 @asynccontextmanager
@@ -73,6 +74,7 @@ app.include_router(auth_router, prefix=settings.api_prefix)
 app.include_router(budget_router, prefix=settings.api_prefix)
 app.include_router(system_router, prefix=settings.api_prefix)
 app.include_router(workspace_router, prefix=settings.api_prefix)
+app.include_router(workflow_router, prefix=settings.api_prefix)
 app.add_api_route("/health", health, methods=["GET"], tags=["system"])
 
 

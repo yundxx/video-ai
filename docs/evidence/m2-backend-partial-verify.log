@@ -1,0 +1,53 @@
+/Users/Admin/Desktop/video/.tools/bin/cloudcut-vision
+/Users/Admin/Desktop/video/.tools/bin/cloudcut-tts
+== fresh PostgreSQL 0005 -> tests/m0 ==
+............................................                             [100%]
+44 passed in 5.50s
+== fresh PostgreSQL 0005 -> tests/m1 ==
+.............                                                            [100%]
+13 passed in 7.09s
+== fresh PostgreSQL 0005 -> tests/m1_1 ==
+.......                                                                  [100%]
+7 passed in 8.25s
+== fresh PostgreSQL 0005 -> tests/m2 ==
+..............                                                           [100%]
+14 passed in 32.83s
+== Swift build + XCTest ==
+[0/1] Planning build
+Building for debugging...
+[0/9] Write swift-version--1AB21518FC5DEDBE.txt
+Build complete! (0.22s)
+Test Suite 'All tests' started at 2026-12-21 22:00:03.957
+Test Suite 'bin.xctest' started at 2026-12-21 22:00:03.963
+Test Suite 'AppModelTests' started at 2026-12-21 22:00:03.963
+Test Case 'AppModelTests.testDesktopNavigationKeepsTenConfirmedDestinations' started at 2026-12-21 22:00:03.963
+Test Case 'AppModelTests.testDesktopNavigationKeepsTenConfirmedDestinations' passed (0.001 seconds)
+Test Case 'AppModelTests.testDefaultAPIConfigurationMatchesLocalBackendContract' started at 2026-12-21 22:00:03.964
+Test Case 'AppModelTests.testDefaultAPIConfigurationMatchesLocalBackendContract' passed (0.0 seconds)
+Test Case 'AppModelTests.testAPIConfigurationNormalizesPrefixSlashes' started at 2026-12-21 22:00:03.964
+Test Case 'AppModelTests.testAPIConfigurationNormalizesPrefixSlashes' passed (0.0 seconds)
+Test Case 'AppModelTests.testIntroPolicyIsOneLaunchAndRespectsReducedMotion' started at 2026-12-21 22:00:03.965
+Test Case 'AppModelTests.testIntroPolicyIsOneLaunchAndRespectsReducedMotion' passed (0.0 seconds)
+Test Case 'AppModelTests.testMoneyDisplayKeepsTwoDecimalYuanFromFen' started at 2026-12-21 22:00:03.965
+Test Case 'AppModelTests.testMoneyDisplayKeepsTwoDecimalYuanFromFen' passed (0.0 seconds)
+Test Case 'AppModelTests.testTaskPayloadMatchesLegacyBackendCreateSchema' started at 2026-12-21 22:00:03.965
+Test Case 'AppModelTests.testTaskPayloadMatchesLegacyBackendCreateSchema' passed (0.0 seconds)
+Test Case 'AppModelTests.testJSONValueRoundTripsNestedPayloads' started at 2026-12-21 22:00:03.966
+Test Case 'AppModelTests.testJSONValueRoundTripsNestedPayloads' passed (0.0 seconds)
+Test Case 'AppModelTests.testWorkspacePermissionsMatchConfirmedM1Matrix' started at 2026-12-21 22:00:03.966
+Test Case 'AppModelTests.testWorkspacePermissionsMatchConfirmedM1Matrix' passed (0.0 seconds)
+Test Case 'AppModelTests.testWorkspaceProjectVideoAssetAndGrantDTOsDecode' started at 2026-12-21 22:00:03.966
+Test Case 'AppModelTests.testWorkspaceProjectVideoAssetAndGrantDTOsDecode' passed (0.001 seconds)
+Test Case 'AppModelTests.testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear' started at 2026-12-21 22:00:03.967
+Test Case 'AppModelTests.testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear' passed (0.0 seconds)
+Test Case 'AppModelTests.testM11AssetVersionSourceDTOsAndVersionBoundGrantEncoding' started at 2026-12-21 22:00:03.968
+Test Case 'AppModelTests.testM11AssetVersionSourceDTOsAndVersionBoundGrantEncoding' passed (0.001 seconds)
+Test Case 'AppModelTests.testM2WorkflowRunTaskAndReviewDTOsDecodeAndEncodeInput' started at 2026-12-21 22:00:03.968
+Test Case 'AppModelTests.testM2WorkflowRunTaskAndReviewDTOsDecodeAndEncodeInput' passed (0.001 seconds)
+Test Suite 'AppModelTests' passed at 2026-12-21 22:00:03.969
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.006 (0.006) seconds
+Test Suite 'bin.xctest' passed at 2026-12-21 22:00:03.969
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.006 (0.006) seconds
+Test Suite 'All tests' passed at 2026-12-21 22:00:03.969
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.006 (0.006) seconds
+M2_BACKEND_PARTIAL_VERIFY_OK (not final M2 acceptance)

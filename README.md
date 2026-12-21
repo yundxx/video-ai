@@ -1,6 +1,15 @@
 # 云剪 AI（CloudCut AI）
 
-云端编排、原生 macOS 工作台、本地 Mac 辅助执行的智能短视频生产系统。当前已完成 **M0 工程底座 + M1 工作区/素材/授权 + M1.1 素材版本/来源/流式体验**；真实工作流、渲染与成片属于后续里程碑，未提前宣称完成。
+云端编排、原生 macOS 工作台、本地 Mac 辅助执行的智能短视频生产系统。当前已验收并推送 **M0 工程底座 + M1 工作区/素材/授权 + M1.1 素材版本/来源/流式体验**；**M2 正在开发且被第三方本地模型运行时/权重不可得阻塞，尚未最终验收、未提交推送**。
+
+## M2 进行中（IN PROGRESS / BLOCKED，非验收完成）
+
+- 后端已实现并测试：`0005_m2_workflow` 11表强制 RLS；N01–N19 版本化工作流定义、四审核门禁、独立 PostgreSQL worker 租约/fencing/重试/取消、退回新不可变 revision、零金额预算授权、四 scope 版本授权硬门禁；真实 FFmpeg 草片/成片、多轨混音/ducking/淡入淡出、GIF/WebP/WAV/MP3 与批量 MP4 变体；Python 隔离节点、回环 HTTP、静态循环、有界 Map、输出条件与 on_failure 恢复分支；发布计划、不可变包、Dry-run 回执。
+- 本机真实本地能力：Apple Vision 的 N11 人脸/显著性/OCR、focus crop 与前景实例蒙版；真实 `image_matte` 产物已在 N12 通过 FFmpeg `maskedmerge` 替换成片背景（像素级测试验证，N09草片保持原图）。Apple AVSpeech N06 本地语音合成 WAV 已真正进入 FFmpeg 草片/成片音轨。它们是系统框架能力，不冒充可替换第三方神经模型。
+- 原生 Swift：工作流启动/运行/N01–N19任务、任务中心、审核台、发布计划/包/Dry-run 回执、草稿可视画布（拖拽位置、门禁/重试、保存/发布）、成片下载 SHA 校验/NSSavePanel（已真实点击保存并归档校验副本）、草稿重开修复；已保存真实 GUI 截帧与导出 MP4 证据。
+- 自动化：`server/scripts/m2_backend_verify.sh` 的真实输出为 M0 44、M1 13、M1.1 7、M2 13 passed、XCTest 12 tests 0 failures；脚本明确输出 PARTIAL，不是最终 M2 验收。
+- 阻塞：第三方 PyPI 运行时下载多轮无进展、HuggingFace 超时，缺 onnxruntime/sherpa/faster-whisper/torch/mlx 与模型权重；ASR、中文 LLM、生成式图像/视频、自定义神经 TTS 等仍是显式 `not_integrated` 规则占位，不静默降级、不调用云 API。Apple SFSpeech CLI 实验 Abort trap 且未接入，已清理。
+- 仍缺：高阶专业时间线完整实现与编辑器/实时近似预览、原生图新增节点/拖线/配置控件、子流程引用、失败/并行/Map 全高级语义的相应原生可视化、NSSavePanel 实际落盘验收、最终 M2 严格门禁/报告/提交。详见 [M2 阶段记录](docs/20261221-M2阶段记录-后端工作流与DryRun.md)。
 
 ## 已完成：M1.1 素材版本 / VideoSource / 流式体验
 
@@ -70,6 +79,8 @@ server/scripts/m11_verify.sh
 - [M1 验收报告](docs/20261221-M1验收报告.md)
 - [M1.1 需求计划与验收清单](docs/20261221-M1.1素材版本来源分页-需求计划与验收清单.md)
 - [M1.1 验收报告](docs/20261221-M1.1验收报告.md)
+- [M2 需求计划与验收清单（进行中）](docs/20261221-M2工作流渲染编排与本地AI-需求计划与验收清单.md)
+- [M2 阶段记录（阻塞，非最终验收）](docs/20261221-M2阶段记录-后端工作流与DryRun.md)
 - [前后端开发计划](docs/20261221-前后端开发计划.md)
 - [单视频 ¥10 硬上限预算设计](docs/20261221-预算控制设计-单视频10元硬上限.md)
 - [DDD 领域设计](docs/20261221-ddd领域拆分与调用设计.md)
