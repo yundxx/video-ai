@@ -7,12 +7,14 @@ struct AppShellView: View {
     let profile: MeDTO
     @State private var selection: AppSection = .overview
     @StateObject private var budgets: BudgetViewModel
+    @StateObject private var workspace: WorkspaceViewModel
 
     init(session: SessionViewModel, services: AppServices, profile: MeDTO) {
         self.session = session
         self.services = services
         self.profile = profile
         _budgets = StateObject(wrappedValue: BudgetViewModel(repository: services.budgets))
+        _workspace = StateObject(wrappedValue: WorkspaceViewModel(repository: services.workspace))
     }
 
     var body: some View {
@@ -38,8 +40,14 @@ struct AppShellView: View {
         }
         .background(CCPalette.canvas)
         .environmentObject(budgets)
+        .environmentObject(workspace)
         .task(id: profile.activeTenantId) {
+            workspace.reset()
             await budgets.load()
+            await workspace.loadProjects()
+            await workspace.loadAssets()
+            await workspace.loadOverview()
+            await workspace.loadMembers(role: profile.role)
         }
     }
 }
@@ -86,9 +94,9 @@ private struct SidebarView: View {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 7) {
                     Circle().fill(CCPalette.green).frame(width: 6, height: 6)
-                    Text("M0 · 工程底座").font(.system(size: 11, weight: .bold)).foregroundStyle(CCPalette.ink)
+                    Text("M1 · 工作区与素材").font(.system(size: 11, weight: .bold)).foregroundStyle(CCPalette.ink)
                 }
-                Text("真实认证 · RLS · 预算硬门禁").font(.system(size: 9)).foregroundStyle(CCPalette.muted)
+                Text("真实认证 · RLS · 项目/素材/授权").font(.system(size: 9)).foregroundStyle(CCPalette.muted)
                 Text("当前租户：\(profile.tenant.name)").font(.system(size: 9)).foregroundStyle(CCPalette.faint).lineLimit(1)
             }
             .padding(12)
@@ -198,11 +206,11 @@ private struct ContentRouter: View {
         case .overview:
             OverviewView(profile: profile) { selection = $0 }
         case .projects:
-            ProjectsView()
+            ProjectsView(profile: profile)
         case .workflows:
             WorkflowView(system: services.system)
         case .assets:
-            AssetsView()
+            AssetsView(profile: profile)
         case .tasks:
             TasksView()
         case .reviews:

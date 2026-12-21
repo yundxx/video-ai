@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     execution_backend: Literal["inline", "celery", "temporal"] = "inline"
     object_storage_backend: Literal["local", "s3"] = "local"
     object_storage_root: str = "./.data/objects"
+    max_upload_bytes: int = 2 * 1024 * 1024 * 1024
     default_timeout_seconds: int = 120
     max_retries: int = 2
     auto_create_schema: bool = False

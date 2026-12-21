@@ -5,6 +5,7 @@ struct SettingsView: View {
     @ObservedObject var session: SessionViewModel
     let profile: MeDTO
     @EnvironmentObject private var budgets: BudgetViewModel
+    @EnvironmentObject private var workspace: WorkspaceViewModel
     @AppStorage("api.baseURL") private var baseURL = APIConfiguration.defaultBaseURL
     @AppStorage("api.prefix") private var apiPrefix = APIConfiguration.defaultAPIPrefix
 
@@ -18,6 +19,7 @@ struct SettingsView: View {
     @State private var healthMessage = "尚未测试连接"
     @State private var isTesting = false
     @State private var connectionSaved = false
+    @State private var pendingRemoveMember: MemberDTO?
 
     private var isAdmin: Bool { profile.role == "owner" || profile.role == "admin" }
 
@@ -27,6 +29,7 @@ struct SettingsView: View {
             CCBudgetStrip(aggregate: budgets.aggregate)
 
             accountCard
+            if WorkspacePermissions.canManageMembers(profile.role) { membersCard }
             budgetLimitCard
             if isAdmin { invitationCard }
             connectionCard
@@ -50,6 +53,20 @@ struct SettingsView: View {
         }
         .onAppear { limitValue = profile.tenant.defaultVideoLimitFen }
         .onChange(of: profile.tenant.defaultVideoLimitFen) { _, newValue in limitValue = newValue }
+        .confirmationDialog(
+            "移除成员？", isPresented: Binding(
+                get: { pendingRemoveMember != nil },
+                set: { if !$0 { pendingRemoveMember = nil } }
+            ), presenting: pendingRemoveMember
+        ) { member in
+            Button("移除成员", role: .destructive) {
+                pendingRemoveMember = nil
+                Task { await workspace.disableMember(member) }
+            }
+            Button("取消", role: .cancel) { pendingRemoveMember = nil }
+        } message: { member in
+            Text("将禁用 \(member.displayName)（\(member.email)）的成员关系并撤销其刷新令牌；历史项目和素材归属保留。")
+        }
     }
 
     private var accountCard: some View {
@@ -83,6 +100,79 @@ struct SettingsView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var membersCard: some View {
+        CCCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("租户成员管理").font(.system(size: 14, weight: .bold)).foregroundStyle(CCPalette.ink)
+                        Text("Owner 可授予/撤销 Owner；Admin 可管理非 Owner 成员；不能修改或移除自己，至少保留一名 active Owner。")
+                            .font(.system(size: 10)).foregroundStyle(CCPalette.muted)
+                    }
+                    Spacer()
+                    Button {
+                        Task { await workspace.loadMembers(role: profile.role) }
+                    } label: { Label("刷新成员", systemImage: "arrow.clockwise") }
+                        .buttonStyle(CCSecondaryButtonStyle())
+                }
+                if let membersError = workspace.membersError {
+                    CCMessageBanner(text: membersError, tone: .red)
+                } else if workspace.members.isEmpty {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("正在读取租户成员…").font(.system(size: 11)).foregroundStyle(CCPalette.muted)
+                    }
+                } else {
+                    VStack(spacing: 8) {
+                        ForEach(workspace.members) { member in memberRow(member) }
+                    }
+                }
+                if let message = workspace.actionMessage, message.contains("成员") || message.contains("角色") {
+                    CCMessageBanner(text: message, tone: message.contains("已") ? .green : .red)
+                }
+            }
+        }
+    }
+
+    private func memberRow(_ member: MemberDTO) -> some View {
+        let isMe = member.userId == profile.user.id
+        let canTouchRole = !isMe && member.status == "active" && (profile.role == "owner" || member.role != "owner")
+        return HStack(spacing: 11) {
+            ZStack {
+                Circle().fill(LinearGradient(colors: [CCPalette.sky.opacity(0.3), CCPalette.accent.opacity(0.18)], startPoint: .top, endPoint: .bottom))
+                Text(String(member.displayName.prefix(1))).font(.system(size: 12, weight: .bold)).foregroundStyle(CCPalette.accent)
+            }.frame(width: 34, height: 34)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(member.displayName).font(.system(size: 12, weight: .bold)).foregroundStyle(CCPalette.ink)
+                    if isMe { CCStatusBadge(text: "我", tone: .blue) }
+                    CCStatusBadge(text: member.status == "active" ? "有效" : "已移除", tone: member.status == "active" ? .green : .neutral)
+                }
+                Text("\(member.email) · 成员 \(member.membershipId.prefix(8))…").font(.system(size: 9, design: .monospaced)).foregroundStyle(CCPalette.muted)
+            }
+            Spacer()
+            CCStatusBadge(text: RoleTitle.display(member.role), tone: member.role == "owner" ? .violet : .blue)
+            if canTouchRole {
+                Menu("修改角色") {
+                    ForEach(profile.role == "owner" ? ["owner", "admin", "reviewer", "creator", "operator"] : ["admin", "reviewer", "creator", "operator"], id: \.self) { role in
+                        Button(RoleTitle.display(role)) {
+                            Task { await workspace.updateMemberRole(member, role: role) }
+                        }
+                    }
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .disabled(workspace.isBusy)
+                Button("移除") { pendingRemoveMember = member }
+                    .buttonStyle(CCSecondaryButtonStyle())
+                    .disabled(workspace.isBusy)
+            }
+        }
+        .padding(11)
+        .background(CCPalette.surfaceSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(CCPalette.line.opacity(0.85), lineWidth: 1))
     }
 
     private var budgetLimitCard: some View {

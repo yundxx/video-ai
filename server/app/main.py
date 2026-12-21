@@ -14,6 +14,7 @@ from .interfaces.http.errors import register_error_handlers
 from .interfaces.http.routers.auth import router as auth_router
 from .interfaces.http.routers.budgets import router as budget_router
 from .interfaces.http.routers.system import router as system_router
+from .interfaces.http.routers.workspace import router as workspace_router
 
 
 @asynccontextmanager
@@ -40,6 +41,7 @@ app = FastAPI(
         {"name": "invitations", "description": "成员邀请创建、撤销与接受"},
         {"name": "budgets", "description": "VideoBudget、原子预留、报价、对账与不可变流水"},
         {"name": "price-rates", "description": "租户费率版本；未知、过期或未覆盖参数禁用付费调用"},
+        {"name": "workspace", "description": "M1 租户项目/视频/素材/授权/成员；素材对象经鉴权内容端点读取"},
         {"name": "projects", "description": "旧 MVP 兼容路由，M1 迁移为租户隔离项目库"},
         {"name": "workflows", "description": "旧 MVP 兼容路由，M2 迁移为 WorkflowDefinition/Run/StageTask"},
         {"name": "tasks", "description": "旧 MVP 兼容 inline 路由；付费阶段不得绕过预算网关"},
@@ -70,6 +72,7 @@ app.include_router(legacy_router, prefix=settings.api_prefix)
 app.include_router(auth_router, prefix=settings.api_prefix)
 app.include_router(budget_router, prefix=settings.api_prefix)
 app.include_router(system_router, prefix=settings.api_prefix)
+app.include_router(workspace_router, prefix=settings.api_prefix)
 app.add_api_route("/health", health, methods=["GET"], tags=["system"])
 
 

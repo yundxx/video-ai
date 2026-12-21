@@ -23,6 +23,11 @@
 - [M0 原始回归日志](evidence/m0-verify.log)
 - [M0 真实 XCTest 套件输出（7 tests, 0 failures）](evidence/m0-xctest.log)
 - [M0 环境证据](evidence/m0-environment.txt)
+- [M1 工作区/素材/授权：需求计划与验收清单](20261221-M1工作区素材授权-需求计划与验收清单.md)
+- [M1 工作区/素材/授权验收报告（真实命令、结果、限制与纠正）](20261221-M1验收报告.md)
+- [M1 最终全量门禁日志（M1_VERIFY_OK）](evidence/m1-verify.log)
+- [M1 真实 XCTest 套件输出（10 tests, 0 failures）](evidence/m1-xctest.log)
+- M1 原生 GUI 截帧：`evidence/m1-native-*.webp`（14 张，见验收报告对照表）
 
 ## 现有首轮工程说明
 

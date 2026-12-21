@@ -32,9 +32,31 @@ public final class KeychainCredentialStore: CredentialStoring, @unchecked Sendab
     private let service: String
     private let account: String
 
-    public init(service: String = "ai.cloudcut.desktop.credentials", account: String = "session") {
-        self.service = service
+    public init(service: String? = nil, account: String = "session") {
+        self.service = service ?? Self.defaultServiceName()
         self.account = account
+    }
+
+    /// Developer ID/App Store builds have a stable team identity and share one Keychain item.
+    /// Locally ad-hoc signed rebuilds have a new CDHash; namespace their item by that hash so
+    /// macOS does not block app startup on a Keychain access prompt for an older binary's ACL.
+    private static func defaultServiceName() -> String {
+        let base = "ai.cloudcut.desktop.credentials"
+        var code: SecCode?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code else { return base + ".local" }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else { return base + ".local" }
+        var information: CFDictionary?
+        let flags = SecCSFlags(rawValue: kSecCSSigningInformation)
+        guard SecCodeCopySigningInformation(staticCode, flags, &information) == errSecSuccess,
+              let dictionary = information as? [String: Any] else { return base + ".local" }
+        if let team = dictionary[kSecCodeInfoTeamIdentifier as String] as? String, !team.isEmpty {
+            return base
+        }
+        if let unique = dictionary[kSecCodeInfoUnique as String] as? Data, !unique.isEmpty {
+            return base + "." + unique.map { String(format: "%02x", $0) }.joined()
+        }
+        return base + ".local"
     }
 
     private func baseQuery() -> [String: Any] {

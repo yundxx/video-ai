@@ -5,6 +5,7 @@ struct OverviewView: View {
     let profile: MeDTO
     let onNavigate: (AppSection) -> Void
     @EnvironmentObject private var budgets: BudgetViewModel
+    @EnvironmentObject private var workspace: WorkspaceViewModel
 
     var body: some View {
         CCPageStack {
@@ -58,6 +59,7 @@ struct OverviewView: View {
             }
 
             CCBudgetStrip(aggregate: budgets.aggregate)
+            workspaceSummary
 
             if let message = budgets.actionMessage {
                 CCMessageBanner(text: message, tone: message.contains("已创建") ? .green : .red)
@@ -82,7 +84,7 @@ struct OverviewView: View {
                     CCEmptyState(
                         symbol: "banknote",
                         title: "还没有视频预算账户",
-                        detail: "M0 可先创建一个预算账户验证后端闭环：上限固定不超过 ¥10.00；M1 创建视频时将自动建立同一个账户。",
+                        detail: "可先创建预算账户验证后端闭环：上限固定不超过 ¥10.00；在“项目”中新建视频时也会在同一事务中自动建立账户。",
                         actionTitle: "创建首个预算账户",
                         action: { Task { await budgets.createBudget() } },
                         isBusy: budgets.isCreating
@@ -119,6 +121,45 @@ struct OverviewView: View {
         case 5..<12: return "上午好"
         case 12..<18: return "下午好"
         default: return "晚上好"
+        }
+    }
+
+    @ViewBuilder
+    private var workspaceSummary: some View {
+        CCCard(padding: 15) {
+            if let overview = workspace.overview {
+                HStack(spacing: 18) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("工作空间实时概况").font(.system(size: 12, weight: .bold)).foregroundStyle(CCPalette.ink)
+                        Text("来自 PostgreSQL RLS 作用域的真实项目数据").font(.system(size: 9)).foregroundStyle(CCPalette.muted)
+                    }
+                    Spacer()
+                    summaryMetric("进行中项目", overview.projects.active, "folder.fill", CCPalette.accent)
+                    summaryMetric("进行中视频", overview.videos.active, "film.fill", CCPalette.violet)
+                    summaryMetric("生效素材", overview.assets.active, "photo.fill", CCPalette.green)
+                    summaryMetric("有效授权", overview.activeAuthorizations, "checkmark.seal.fill", CCPalette.amber)
+                    Button { onNavigate(.projects) } label: { Label("进入项目库", systemImage: "arrow.right") }
+                        .buttonStyle(CCSecondaryButtonStyle())
+                }
+            } else if let error = workspace.overviewError {
+                CCMessageBanner(text: "工作空间概况加载失败：\(error)", tone: .red)
+            } else {
+                HStack(spacing: 9) {
+                    ProgressView().controlSize(.small)
+                    Text("正在读取项目、视频、素材与授权概况…").font(.system(size: 11)).foregroundStyle(CCPalette.muted)
+                }
+            }
+        }
+    }
+
+    private func summaryMetric(_ title: String, _ value: Int, _ symbol: String, _ tint: Color) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
+                .frame(width: 28, height: 28).background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(value)").font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(CCPalette.ink)
+                Text(title).font(.system(size: 9)).foregroundStyle(CCPalette.muted)
+            }
         }
     }
 

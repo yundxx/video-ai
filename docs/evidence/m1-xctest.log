@@ -1,0 +1,29 @@
+Test Suite 'All tests' started at 2026-12-21 20:49:07.196
+Test Suite 'bin.xctest' started at 2026-12-21 20:49:07.201
+Test Suite 'AppModelTests' started at 2026-12-21 20:49:07.201
+Test Case 'AppModelTests.testDesktopNavigationKeepsTenConfirmedDestinations' started at 2026-12-21 20:49:07.201
+Test Case 'AppModelTests.testDesktopNavigationKeepsTenConfirmedDestinations' passed (0.001 seconds)
+Test Case 'AppModelTests.testDefaultAPIConfigurationMatchesLocalBackendContract' started at 2026-12-21 20:49:07.202
+Test Case 'AppModelTests.testDefaultAPIConfigurationMatchesLocalBackendContract' passed (0.0 seconds)
+Test Case 'AppModelTests.testAPIConfigurationNormalizesPrefixSlashes' started at 2026-12-21 20:49:07.203
+Test Case 'AppModelTests.testAPIConfigurationNormalizesPrefixSlashes' passed (0.0 seconds)
+Test Case 'AppModelTests.testIntroPolicyIsOneLaunchAndRespectsReducedMotion' started at 2026-12-21 20:49:07.203
+Test Case 'AppModelTests.testIntroPolicyIsOneLaunchAndRespectsReducedMotion' passed (0.0 seconds)
+Test Case 'AppModelTests.testMoneyDisplayKeepsTwoDecimalYuanFromFen' started at 2026-12-21 20:49:07.203
+Test Case 'AppModelTests.testMoneyDisplayKeepsTwoDecimalYuanFromFen' passed (0.0 seconds)
+Test Case 'AppModelTests.testTaskPayloadMatchesLegacyBackendCreateSchema' started at 2026-12-21 20:49:07.203
+Test Case 'AppModelTests.testTaskPayloadMatchesLegacyBackendCreateSchema' passed (0.0 seconds)
+Test Case 'AppModelTests.testJSONValueRoundTripsNestedPayloads' started at 2026-12-21 20:49:07.203
+Test Case 'AppModelTests.testJSONValueRoundTripsNestedPayloads' passed (0.0 seconds)
+Test Case 'AppModelTests.testWorkspacePermissionsMatchConfirmedM1Matrix' started at 2026-12-21 20:49:07.204
+Test Case 'AppModelTests.testWorkspacePermissionsMatchConfirmedM1Matrix' passed (0.0 seconds)
+Test Case 'AppModelTests.testWorkspaceProjectVideoAssetAndGrantDTOsDecode' started at 2026-12-21 20:49:07.204
+Test Case 'AppModelTests.testWorkspaceProjectVideoAssetAndGrantDTOsDecode' passed (0.001 seconds)
+Test Case 'AppModelTests.testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear' started at 2026-12-21 20:49:07.204
+Test Case 'AppModelTests.testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear' passed (0.0 seconds)
+Test Suite 'AppModelTests' passed at 2026-12-21 20:49:07.205
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'bin.xctest' passed at 2026-12-21 20:49:07.205
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'All tests' passed at 2026-12-21 20:49:07.205
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds

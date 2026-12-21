@@ -1,6 +1,15 @@
 # 云剪 AI（CloudCut AI）
 
-云端编排、原生 macOS 工作台、本地 Mac 辅助执行的智能短视频生产系统。当前已完成 **M0 工程底座**；项目/素材、真实工作流与成片属于后续里程碑，未提前宣称完成。
+云端编排、原生 macOS 工作台、本地 Mac 辅助执行的智能短视频生产系统。当前已完成 **M0 工程底座 + M1 工作区/素材/授权**；真实工作流、渲染与成片属于后续里程碑，未提前宣称完成。
+
+## 已完成：M1 工作区 / 素材 / 授权
+
+- **项目与视频**：`/api/v1/workspace/*` 真实项目库、搜索/状态筛选、编辑、归档/恢复；视频创建在同一事务内建立唯一预算账户，`limit=min(租户默认,1000)`，归档/恢复不重置预算。
+- **本地上传**：mp4/mov/m4v、mp3/wav/m4a、jpg/jpeg/png/webp；1MB 流式写盘、单文件上限 2GB、SHA-256、FFprobe 真实探测、同租户 blob 去重、鉴权内容下载；不接远程 URL。
+- **RBAC**：Owner/Admin 全租户管理；Reviewer 读全租户并治理授权；Creator 只管自己项目及其视频/素材；Operator 只读。新 5 表全部 PostgreSQL FORCE RLS。
+- **Rights & Consent**：授权归素材，scope/有效期/必填证据；`pending/active/expired/revoked` 计算状态；幂等撤销保留原记录，granted/revoked 事件只追加且数据库触发器拒改拒删。
+- **原生客户端**：项目/视频新建编辑归档恢复、素材筛选/上传/重命名/归档恢复、图片 `NSImage` 与视频音频 AppKit AVKit 原生预览、授权登记/撤销、总览真实计数、设置页成员列表/改角色/移除；WKWebView 仍只承载一次粒子开屏。
+- **验收**：最终 `server/scripts/m1_verify.sh` 退出 0 / `M1_VERIFY_OK`；旧 SQLite 3、M0 PG 44、M1 PG 13 passed；真实 XCTest 10/10；真实后端 Swift 联调 M0+M1 通过；14 张原生 GUI 截帧。详见 [M1 验收报告](docs/20261221-M1验收报告.md)。
 
 ## 已完成：M0
 
@@ -9,7 +18,7 @@
 - **粒子开屏**：WKWebView 只用于一次本地 Three.js 粒子开屏（深空尘埃 → 五旋臂星系 → 量子 AI 核心），约 7.8 秒自动进入原生工作台；无文字/按钮/卡片，可跳过、尊重 reduced-motion、异常直接进入。Three.js 固定 0.188.0，本地经典脚本包，无 CDN 依赖。
 - **验收**：后端旧 3 tests + M0 44 tests 通过；7 个真实 XCTestCase 通过官方开源 runner 全部通过；Swift 构建、核心自检、真实后端联调、Chromium 与真实 WKWebView 开屏探针通过；原生 GUI 登录、十页点击、预算、错误重试、租户选择与邀请接受已由桌面 CUA 实测并留存截帧。详见 [M0 验收报告](docs/20261221-M0验收报告.md)。
 
-## 本地运行（M0）
+## 本地运行（M0 + M1）
 
 工具链已安装在仓库忽略目录 `.tools/`（PostgreSQL 16、Redis 7、FFmpeg 9、Chrome for Testing）。在新机器上需按 M0 报告重新安装这些开源工具到同一路径。
 
@@ -37,15 +46,18 @@ open "client/.build/arm64-apple-macosx/debug/CloudCut AI.app"
 
 ```bash
 server/scripts/m0_verify.sh
+server/scripts/m1_verify.sh
 ```
 
-当前只有 CommandLineTools，Apple 自带 `swift test` 包装器找不到 XCTest SDK；真实 XCTest 用例由 `client/scripts/run_xctest_clt.sh` 使用 Apple 开源 `swift-corelibs-xctest` 构建并执行（`Executed 7 tests, 0 failures`）。另有 `YunjianCoreChecks` 无 XCTest 自检。
+当前只有 CommandLineTools，Apple 自带 `swift test` 包装器找不到 XCTest SDK；真实 XCTest 用例由 `client/scripts/run_xctest_clt.sh` 使用 Apple 开源 `swift-corelibs-xctest` 构建并执行（M1 最终 `Executed 10 tests, 0 failures`）。另有 `YunjianCoreChecks` 无 XCTest 自检。`m1_verify.sh` 需要已运行的本地后端（`127.0.0.1:8000`）做最后真实联调；前端复验请重新运行 `build_app.sh` 后打开生成的 `.app`。
 
 ## 文档入口
 
 - [文档索引](docs/README.md)
 - [M0 实施计划与验收清单](docs/20261221-M0工程底座-需求计划与验收清单.md)
 - [M0 验收报告](docs/20261221-M0验收报告.md)
+- [M1 需求计划与验收清单](docs/20261221-M1工作区素材授权-需求计划与验收清单.md)
+- [M1 验收报告](docs/20261221-M1验收报告.md)
 - [前后端开发计划](docs/20261221-前后端开发计划.md)
 - [单视频 ¥10 硬上限预算设计](docs/20261221-预算控制设计-单视频10元硬上限.md)
 - [DDD 领域设计](docs/20261221-ddd领域拆分与调用设计.md)

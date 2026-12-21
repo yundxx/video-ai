@@ -19,6 +19,15 @@ from app.contexts.workspace_assets.adapters.persistence.models import (  # noqa:
     TenantModel,
     UserModel,
 )
+from app.contexts.workspace_assets.adapters.persistence.workspace_models import (  # noqa: F401
+    WorkspaceAssetModel,
+    WorkspaceProjectModel,
+    WorkspaceVideoModel,
+)
+from app.contexts.rights_governance.adapters.models import (  # noqa: F401
+    AuthorizationGrantEventModel,
+    AuthorizationGrantModel,
+)
 from app.db import Base, utcnow
 from app.shared_kernel.ids import new_id
 

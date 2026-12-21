@@ -110,11 +110,13 @@ public final class AppServices: @unchecked Sendable {
     public let auth: AuthRepository
     public let budgets: BudgetRepository
     public let system: SystemRepository
+    public let workspace: WorkspaceRepository
 
     public init(client: APIClient) {
         self.client = client
         self.auth = AuthRepository(client: client)
         self.budgets = BudgetRepository(client: client)
         self.system = SystemRepository(client: client)
+        self.workspace = WorkspaceRepository(client: client)
     }
 }

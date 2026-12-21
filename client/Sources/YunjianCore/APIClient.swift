@@ -126,6 +126,121 @@ public final class APIClient: @unchecked Sendable {
         )
     }
 
+    /// Streams a file as multipart/form-data through a disk-backed body (never loads a 2GB asset into RAM).
+    public func uploadMultipart<Response: Decodable>(
+        path: String,
+        fileURL: URL,
+        filename: String? = nil,
+        mimeType: String = "application/octet-stream",
+        fields: [String: String] = [:],
+        authenticated: Bool = true
+    ) async throws -> Response {
+        let boundary = "CloudCut-\(UUID().uuidString)"
+        let temporary = FileManager.default.temporaryDirectory
+            .appendingPathComponent("cloudcut-upload-\(UUID().uuidString).multipart")
+        let manager = FileManager.default
+        guard manager.createFile(atPath: temporary.path, contents: nil) else {
+            throw APIClientError.transport("无法创建临时上传文件")
+        }
+        let output = try FileHandle(forWritingTo: temporary)
+        do {
+            func append(_ value: String) throws {
+                try output.write(contentsOf: Data(value.utf8))
+            }
+            for (name, value) in fields.sorted(by: { $0.key < $1.key }) {
+                try append("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n")
+            }
+            let safeName = (filename ?? fileURL.lastPathComponent)
+                .replacingOccurrences(of: "\"", with: "_")
+                .replacingOccurrences(of: "\r", with: "_")
+                .replacingOccurrences(of: "\n", with: "_")
+            try append("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\nContent-Type: \(mimeType)\r\n\r\n")
+            let input = try FileHandle(forReadingFrom: fileURL)
+            defer { try? input.close() }
+            while let chunk = try input.read(upToCount: 1024 * 1024), !chunk.isEmpty {
+                try output.write(contentsOf: chunk)
+            }
+            try append("\r\n--\(boundary)--\r\n")
+            try output.close()
+        } catch {
+            try? output.close()
+            try? manager.removeItem(at: temporary)
+            throw APIClientError.transport("构建流式上传失败：\(error.localizedDescription)")
+        }
+        defer { try? manager.removeItem(at: temporary) }
+
+        func makeUploadRequest() throws -> URLRequest {
+            var request = URLRequest(url: try makeURL(path: path, queryItems: [], apiScoped: true))
+            request.httpMethod = "POST"
+            request.timeoutInterval = 600
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            if authenticated, let token = tokenStore.currentAccessToken() {
+                request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            }
+            return request
+        }
+        func upload(_ request: URLRequest) async throws -> (Data, URLResponse) {
+            do { return try await session.upload(for: request, fromFile: temporary) }
+            catch { throw APIClientError.transport(error.localizedDescription) }
+        }
+        var (data, response) = try await upload(makeUploadRequest())
+        guard let http = response as? HTTPURLResponse else { throw APIClientError.nonHTTPResponse }
+        if http.statusCode == 401, authenticated, tokenStore.currentRefreshToken() != nil {
+            do { _ = try await refreshSessionOnce() }
+            catch {
+                tokenStore.clear()
+                invalidatedHandler()?()
+                throw error
+            }
+            (data, response) = try await upload(makeUploadRequest())
+        }
+        return try decode(Response.self, from: try validatedData(data, response: response))
+    }
+
+    /// Authenticated streaming download to a local temporary URL for native image/video/audio preview.
+    public func downloadAuthenticated(path: String, to destination: URL) async throws -> URL {
+        func makeDownloadRequest() throws -> URLRequest {
+            var request = try makeRequest(path: path, method: "GET", queryItems: [], body: nil, apiScoped: true)
+            request.timeoutInterval = 600
+            if let token = tokenStore.currentAccessToken() {
+                request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            }
+            return request
+        }
+        func download() async throws -> (URL, URLResponse) {
+            do { return try await session.download(for: try makeDownloadRequest()) }
+            catch { throw APIClientError.transport(error.localizedDescription) }
+        }
+        var (temporary, response) = try await download()
+        guard let http = response as? HTTPURLResponse else { throw APIClientError.nonHTTPResponse }
+        if http.statusCode == 401, tokenStore.currentRefreshToken() != nil {
+            do { _ = try await refreshSessionOnce() }
+            catch {
+                tokenStore.clear()
+                invalidatedHandler()?()
+                throw error
+            }
+            (temporary, response) = try await download()
+        }
+        guard let finalHTTP = response as? HTTPURLResponse else { throw APIClientError.nonHTTPResponse }
+        guard (200..<300).contains(finalHTTP.statusCode) else {
+            let data = (try? Data(contentsOf: temporary)) ?? Data()
+            let envelope = try? decoder.decode(APIErrorEnvelopeDTO.self, from: data)
+            throw APIClientError.httpStatus(
+                code: finalHTTP.statusCode,
+                message: envelope?.error.message ?? "下载素材内容失败",
+                apiCode: envelope?.error.code,
+                requestId: envelope?.error.requestId
+            )
+        }
+        let manager = FileManager.default
+        try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? manager.removeItem(at: destination)
+        try manager.moveItem(at: temporary, to: destination)
+        return destination
+    }
+
     private func performAuthorized(
         path: String,
         method: String,

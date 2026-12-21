@@ -91,11 +91,11 @@ struct AuthLandingView: View {
                 VStack(spacing: 12) {
                     brandPoint("lock.shield.fill", "¥10.00 硬上限", "调用前原子预留，未知费率禁用，重试不重置预算")
                     brandPoint("person.2.fill", "真实多租户", "Owner / Admin / Reviewer / Creator / Operator + PostgreSQL RLS")
-                    brandPoint("desktopcomputer", "原生与本地协同", "十类业务导航原生化，WKWebView 只承载一次粒子开屏")
+                    brandPoint("desktopcomputer", "原生工作区与素材", "项目、视频预算、本地素材、原生预览与授权治理均已接入真实后端")
                 }
                 .padding(.top, 32)
                 Spacer(minLength: 30)
-                Text("M0 · 工程底座已接入真实后端").font(.system(size: 10, weight: .semibold)).foregroundStyle(CCPalette.accent)
+                Text("M1 · 工作区 / 素材 / 授权已接入真实后端").font(.system(size: 10, weight: .semibold)).foregroundStyle(CCPalette.accent)
             }
             .padding(42)
         }

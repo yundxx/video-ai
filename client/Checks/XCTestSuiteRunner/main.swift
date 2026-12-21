@@ -11,7 +11,10 @@ extension AppModelTests {
             ("testIntroPolicyIsOneLaunchAndRespectsReducedMotion", testIntroPolicyIsOneLaunchAndRespectsReducedMotion),
             ("testMoneyDisplayKeepsTwoDecimalYuanFromFen", testMoneyDisplayKeepsTwoDecimalYuanFromFen),
             ("testTaskPayloadMatchesLegacyBackendCreateSchema", testTaskPayloadMatchesLegacyBackendCreateSchema),
-            ("testJSONValueRoundTripsNestedPayloads", testJSONValueRoundTripsNestedPayloads)
+            ("testJSONValueRoundTripsNestedPayloads", testJSONValueRoundTripsNestedPayloads),
+            ("testWorkspacePermissionsMatchConfirmedM1Matrix", testWorkspacePermissionsMatchConfirmedM1Matrix),
+            ("testWorkspaceProjectVideoAssetAndGrantDTOsDecode", testWorkspaceProjectVideoAssetAndGrantDTOsDecode),
+            ("testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear", testVideoUpdateEncodingOmitsNilFieldsAndEncodesExplicitDurationClear)
         ]
     }
 }

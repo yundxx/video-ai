@@ -249,44 +249,61 @@ class BudgetService:
             raise ValidationError("video_id 长度必须在 1..64 之间")
         now = self._now()
         with tenant_session(principal.tenant_id, principal.user_id) as session:
-            tenant = session.scalar(
-                select(TenantModel).where(TenantModel.id == principal.tenant_id).with_for_update()
-            )
-            if tenant is None:
-                raise NotFoundError("租户不存在", code="tenant_not_found")
-            limit = min(1000, validate_tenant_limit(tenant.default_video_limit_fen))
-            existing = session.scalar(
-                select(VideoBudgetModel).where(
-                    VideoBudgetModel.tenant_id == principal.tenant_id,
-                    VideoBudgetModel.video_id == video,
-                )
-            )
-            if existing is not None:
-                raise ConflictError("该视频已存在预算账户；重试不会重置预算", code="budget_already_exists")
-            budget = VideoBudgetModel(
-                id=new_id(),
-                tenant_id=principal.tenant_id,
-                video_id=video,
-                created_by=principal.user_id,
-                limit_fen=limit,
-                status="active",
-                version=1,
-                created_at=now,
-                updated_at=now,
-            )
-            session.add(budget)
-            session.flush()
-            append_outbox(
-                session,
-                budget_event(
-                    "VideoBudgetCreated",
-                    tenant_id=principal.tenant_id,
-                    budget_id=budget.id,
-                    version=budget.version,
-                    payload={"video_id": video, "limit_fen": limit, "tenant_cap_fen": tenant.default_video_limit_fen},
-                ),
-            )
+            budget = self.create_budget_in_session(session, principal, video, now=now)
             return self._budget_dict(budget)
+
+    def create_budget_in_session(
+        self,
+        session: Session,
+        principal: AuthContext,
+        video_id: str,
+        *,
+        now: Optional[datetime] = None,
+    ) -> VideoBudgetModel:
+        """Idempotency-free atomic insert helper for callers already inside a tenant transaction."""
+
+        video = video_id.strip()
+        if not video or len(video) > 64:
+            raise ValidationError("video_id 长度必须在 1..64 之间")
+        now = now or self._now()
+        tenant = session.scalar(
+            select(TenantModel).where(TenantModel.id == principal.tenant_id).with_for_update()
+        )
+        if tenant is None:
+            raise NotFoundError("租户不存在", code="tenant_not_found")
+        limit = min(1000, validate_tenant_limit(tenant.default_video_limit_fen))
+        existing = session.scalar(
+            select(VideoBudgetModel).where(
+                VideoBudgetModel.tenant_id == principal.tenant_id,
+                VideoBudgetModel.video_id == video,
+            )
+        )
+        if existing is not None:
+            raise ConflictError("该视频已存在预算账户；重试不会重置预算", code="budget_already_exists")
+        budget = VideoBudgetModel(
+            id=new_id(),
+            tenant_id=principal.tenant_id,
+            video_id=video,
+            created_by=principal.user_id,
+            limit_fen=limit,
+            status="active",
+            version=1,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(budget)
+        session.flush()
+        append_outbox(
+            session,
+            budget_event(
+                "VideoBudgetCreated",
+                tenant_id=principal.tenant_id,
+                budget_id=budget.id,
+                version=budget.version,
+                payload={"video_id": video, "limit_fen": limit, "tenant_cap_fen": tenant.default_video_limit_fen},
+            ),
+        )
+        return budget
 
     def list_budgets(self, principal: AuthContext, limit: int, offset: int) -> Dict[str, Any]:
         with tenant_session(principal.tenant_id, principal.user_id) as session:
