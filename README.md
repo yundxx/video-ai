@@ -1,49 +1,54 @@
 # 云剪 AI（CloudCut AI）
 
-云端优先、本地 Mac 辅助的智能短视频生产与运营系统。参考架构原件保存在 [`docs/reference/architecture-reference.html`](docs/reference/architecture-reference.html)。当前仓库首轮交付以可运行的后端契约和 macOS 客户端壳为目标，所有第三方能力通过适配器接入，不直接把多个仓库源码揉成一个进程。
+云端编排、原生 macOS 工作台、本地 Mac 辅助执行的智能短视频生产系统。当前已完成 **M0 工程底座**；项目/素材、真实工作流与成片属于后续里程碑，未提前宣称完成。
 
-## 当前工程
+## 已完成：M0
 
-- `server/`：FastAPI + SQLAlchemy 的项目、工作流、任务 API；本地开发使用 SQLite、inline executor 和本地对象目录。
-- `client/`：Swift Package Manager 的 macOS 14+ SwiftUI 客户端核心与界面壳；默认连接 `http://127.0.0.1:8000/api/v1`。
-- `docs/open-source-matrix.md`：架构图中 9 个候选项目的职责、许可证、部署方式、适配边界和冲突隔离矩阵。
-- `docs/correction-report.md`：需求偏差与架构纠正记录。
-- `docs/acceptance-report.md`：独立验收证据与剩余问题。
+- **后端**（`server/`）：FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL RLS + Redis。保留旧 `/api/v1` 兼容路由；新增多租户注册/登录/刷新轮换/邀请/租户切换、RBAC，以及单视频 **¥10.00（1000 分）硬上限**预算账户、费率版本、原子预留、结算/释放/不确定、不可变成本流水与 outbox。
+- **客户端**（`client/`）：原生 SwiftUI macOS 14+，浅色白/淡蓝/天蓝十类导航；DTO/Repository/ViewModel、Keychain 会话、401 单次刷新重试、登录/租户选择/邀请接受、总览预算与系统状态实联。项目/素材/工作流/任务/审核/发布在 M0 是明确标记的后续里程碑状态，不是伪造演示数据。
+- **粒子开屏**：WKWebView 只用于一次本地 Three.js 粒子开屏（深空尘埃 → 五旋臂星系 → 量子 AI 核心），约 7.8 秒自动进入原生工作台；无文字/按钮/卡片，可跳过、尊重 reduced-motion、异常直接进入。Three.js 固定 0.188.0，本地经典脚本包，无 CDN 依赖。
+- **验收**：后端旧 3 tests + M0 43 tests 通过；Swift 构建、核心自检、真实后端联调、Chromium 与真实 WKWebView 开屏探针通过。XCTest 因系统只有 CommandLineTools 缺 XCTest SDK 标 BLOCKED；详见 [M0 验收报告](docs/20261221-M0验收报告.md)。
 
-## 参考图基线
+## 本地运行（M0）
 
-系统包含 7 层：访问层、应用接入层、核心控制层、AI 生产服务层、模型与算力层、数据与基础设施层、本地执行层；工作流使用 N01—N19 稳定阶段 ID；核心业务表为 18 张：`users`、`projects`、`videos`、`analyses`、`assets`、`video_assets`、`scripts`、`renders`、`authorizations`、`workflows`、`tasks`、`reviews`、`accounts`、`execution_nodes`、`task_logs`、`cost_records`、`publish_jobs`、`metrics`。
-
-## 多维组合和冲突隔离原则
-
-1. 以业务能力和稳定 Schema 组合，而不是以仓库代码互相 import：拆解输出 `Analysis JSON`，文案输出版本化 `Script JSON`，TTS 输出音频对象，生产器输出毛片，剪辑器输出工程与成片，发布器只接受已审核的发布包。
-2. 以运行时隔离解决语言和依赖冲突：Python 模型服务、Go/桌面工作台、TypeScript/JavaScript 剪辑或浏览器执行器分别作为外部服务、独立进程或本地 Agent；后端只依赖 adapter protocol。
-3. 以许可证和维护状态隔离采购风险：MIT/Apache 项目可进入候选依赖清单仍需固定版本审查；AGPL、NOASSERTION、缺少 LICENSE 或 archived 项目默认标为 `pending`，不进入默认构建；只允许在闸门通过后选择独立服务或受控依赖方式。
-4. 以任务状态、输入版本、幂等键和超时/重试/降级策略隔离并发冲突：`workflow_run_id + stage_key + input_revision` 作为运行身份，云端控制任务租约，Mac Agent 只领取短期授权任务并回传带版本的回执。
-5. 以资源边界隔离资产：媒体文件进 OSS/S3 适配器，业务元数据进 PostgreSQL/SQLite，缓存与限流进 Redis；服务之间传对象 ID、签名 URL 和校验和，不跨模块复制大文件或长期密钥。
-
-## 本地运行
-
-后端：
+工具链已安装在仓库忽略目录 `.tools/`（PostgreSQL 16、Redis 7、FFmpeg 9、Chrome for Testing）。在新机器上需按 M0 报告重新安装这些开源工具到同一路径。
 
 ```bash
-cd server
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-cp .env.example .env
-.venv/bin/uvicorn app.main:app --reload --port 8000
+# 1. 服务、数据库与应用角色；首次会生成被忽略的 server/.env（含随机密钥/管理员密码）
+server/scripts/dev_infra.sh bootstrap
+
+# 2. 数据库迁移与首个管理员初始化（幂等）
+(cd server && .venv/bin/alembic upgrade head)
+(cd server && .venv/bin/python -m app.platform.bootstrap_admin)
+
+# 3. 启动后端
+(cd server && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000)
+
+# 4. 另开终端：构建/启动原生 App
+client/scripts/build_app.sh 2>/dev/null
+open "client/.build/arm64-apple-macosx/debug/CloudCut AI.app"
 ```
 
-打开 `http://127.0.0.1:8000/docs` 查看 OpenAPI；健康检查为 `http://127.0.0.1:8000/health`。
+- 管理员登录邮箱与密码仅保存在本机 `server/.env`（不入库、不写日志）；备份/修改由用户本人操作。
+- API 文档：`http://127.0.0.1:8000/docs`；健康检查：`http://127.0.0.1:8000/health`。
+- 不提交 API Key。DashScope/MiniMax Key 由用户在 M3 前自行写入本地 `server/.env` 或环境变量，`.env.example` 只提供空占位。
 
-macOS 客户端：
+## 复验
 
 ```bash
-cd client
-swift build
-swift test
+server/scripts/m0_verify.sh
 ```
 
-## Git
+`swift test` 在当前 CommandLineTools 环境因缺 `XCTest` 模块无法运行；`swift build` 通过不等于 XCTest 通过。无 XCTest 自检为 `swift run --disable-sandbox YunjianCoreChecks`。
 
-本地 `main` 已绑定 `git@github.com:yundxx/video-ai.git`。远端初始提交是 MIT LICENSE；当前工作区的新增工程会先在本地提交保留。若本机 GitHub SSH 公钥尚未加入该账号，推送仍需先完成账号侧公钥配置。
+## 文档入口
+
+- [文档索引](docs/README.md)
+- [M0 实施计划与验收清单](docs/20261221-M0工程底座-需求计划与验收清单.md)
+- [M0 验收报告](docs/20261221-M0验收报告.md)
+- [前后端开发计划](docs/20261221-前后端开发计划.md)
+- [单视频 ¥10 硬上限预算设计](docs/20261221-预算控制设计-单视频10元硬上限.md)
+- [DDD 领域设计](docs/20261221-ddd领域拆分与调用设计.md)
+- [开发日志](docs/00-开发日志.md)
+
+分支：`dev`；不修改 `main`。每阶段自测、记录证据后推送 `origin/dev`。

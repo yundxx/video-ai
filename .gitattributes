@@ -1,0 +1,3 @@
+# Vendored Three.js bundle contains upstream shader-template whitespace inside string literals.
+# Keep its bytes intact and exclude that generated asset from whitespace diagnostics.
+client/Sources/YunjianApp/Resources/Intro/three.bundle.js whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab,-indent-with-non-tab,-tab-in-indent,cr-at-eol

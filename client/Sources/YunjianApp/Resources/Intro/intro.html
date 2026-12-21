@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>CloudCut</title>
+  <style>
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020611}
+    canvas#introCanvas{display:block;width:100vw;height:100vh;background:#020611;outline:none}
+  </style>
+</head>
+<body>
+  <canvas id="introCanvas" aria-hidden="true"></canvas>
+  <script src="./three.bundle.js"></script>
+  <script>
+    const canvas = document.querySelector('#introCanvas');
+    const params = new URLSearchParams(location.search);
+    const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+    const INTRO_DURATION = 7.8;
+    const startedAt = performance.now();
+    window.__cloudcutIntroState = { finished: false, reason: null, elapsedMs: 0, durationMs: 7800 };
+
+    let finished = false;
+    let raf = 0;
+    let fallbackTimer = 0;
+    let elapsed = 0;
+    let renderer = null;
+    let material = null;
+    let geometry = null;
+    let camera = null;
+    let group = null;
+    let resizeHandler = null;
+    let fitZ = 11.7;
+    const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
+
+    const clamp = value => Math.max(0, Math.min(1, value));
+    const easeOut = value => { value = clamp(value); return 1 - Math.pow(1 - value, 3); };
+
+    function disposeScene() {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      fallbackTimer = 0;
+      if (resizeHandler) window.removeEventListener('resize', resizeHandler);
+      resizeHandler = null;
+      if (!renderer) return;
+      try {
+        geometry?.dispose();
+        material?.dispose();
+        renderer.dispose();
+        renderer.forceContextLoss();
+      } catch (_) {}
+      renderer = null;
+      material = null;
+      geometry = null;
+      camera = null;
+      group = null;
+    }
+
+    function finishIntro(reason) {
+      if (finished) return;
+      finished = true;
+      const state = {
+        finished: true,
+        reason,
+        elapsedMs: Math.round(performance.now() - startedAt),
+        durationMs: 7800
+      };
+      window.__cloudcutIntroState = state;
+      disposeScene();
+      try {
+        window.webkit?.messageHandlers?.cloudcutIntro?.postMessage({ type: 'intro.finished', ...state });
+      } catch (_) {}
+      window.dispatchEvent(new CustomEvent('cloudcut:intro-finished', { detail: state }));
+    }
+
+    window.addEventListener('keydown', event => {
+      if (['Escape', 'Enter', ' '].includes(event.key)) finishIntro('keyboard_skip');
+    }, { capture: true });
+    window.addEventListener('pointerdown', () => finishIntro('pointer_skip'), { capture: true });
+    window.addEventListener('pointermove', event => {
+      if (finished || !renderer) return;
+      pointer.x = (event.clientX / innerWidth - 0.5) * 2;
+      pointer.y = (event.clientY / innerHeight - 0.5) * 2;
+    }, { passive: true });
+    window.addEventListener('webglcontextlost', event => {
+      event.preventDefault();
+      finishIntro('webgl_lost');
+    }, { capture: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (!document.hidden && !finished && renderer && !raf) {
+        raf = requestAnimationFrame(frame);
+      }
+    });
+
+    if (motionQuery.matches) {
+      finishIntro('reduced_motion');
+    } else {
+      motionQuery.addEventListener?.('change', event => {
+        if (event.matches) finishIntro('reduced_motion');
+      });
+      if (params.get('intro') === '0') finishIntro('query_skip');
+      else playIntro();
+    }
+
+    async function playIntro() {
+      // Wall-clock completion keeps the launch at ~7.8s even if RAF stalls; the native shell has
+      // a separate 9.2s WebKit timeout in case script execution itself never reaches this point.
+      fallbackTimer = setTimeout(() => finishIntro('timer_complete'), INTRO_DURATION * 1000);
+      try {
+        const THREE = window.THREE;
+        if (!THREE) throw new Error('Three.js runtime missing');
+        if (finished) return;
+        renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: false,
+          alpha: false,
+          powerPreference: 'high-performance'
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.setClearColor(0x020611, 1);
+
+        const scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(48, 1, 0.1, 110);
+        group = new THREE.Group();
+        scene.add(group);
+        const COUNT = 36864;
+        let state = 20261221;
+        const rnd = () => {
+          state = (state + 0x6D2B79F5) | 0;
+          let t = Math.imul(state ^ (state >>> 15), 1 | state);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        const scatter = new Float32Array(COUNT * 3);
+        const vortex = new Float32Array(COUNT * 3);
+        const core = new Float32Array(COUNT * 3);
+        const randomSeed = new Float32Array(COUNT * 3);
+        const sizes = new Float32Array(COUNT);
+        const rotateXYZ = (x, y, z, rx, ry, rz) => {
+          let c = Math.cos(rx), s = Math.sin(rx);
+          [y, z] = [y * c - z * s, y * s + z * c];
+          c = Math.cos(ry); s = Math.sin(ry);
+          [x, z] = [x * c + z * s, -x * s + z * c];
+          c = Math.cos(rz); s = Math.sin(rz);
+          [x, y] = [x * c - y * s, x * s + y * c];
+          return [x, y, z];
+        };
+        const arms = 5;
+        const golden = Math.PI * (3 - Math.sqrt(5));
+        const outerEnd = Math.floor(COUNT * 0.54);
+        const innerEnd = outerEnd + Math.floor(COUNT * 0.10);
+        const ringEnd = innerEnd + Math.floor(COUNT * 0.22);
+        const ringDefs = [
+          { R: 4.35, tube: 0.075, rx: 1.20, ry: 0.20, rz: 0.26 },
+          { R: 4.72, tube: 0.10, rx: 0.48, ry: 1.30, rz: -0.28 },
+          { R: 4.05, tube: 0.055, rx: -1.02, ry: 0.72, rz: 0.45 }
+        ];
+
+        for (let i = 0; i < COUNT; i++) {
+          const k = i * 3;
+          // 1) Deep-space dust.
+          scatter[k] = (rnd() - 0.5) * 36;
+          scatter[k + 1] = (rnd() - 0.5) * 22;
+          scatter[k + 2] = -14 + rnd() * 24;
+          randomSeed[k] = rnd(); randomSeed[k + 1] = rnd(); randomSeed[k + 2] = rnd();
+          let size = 0.023 + rnd() * 0.035;
+          if (i % 197 === 0) size = 0.078 + rnd() * 0.085;
+          sizes[i] = size;
+          // 2) Five-arm spiral galaxy with a dense nucleus.
+          if (rnd() < 0.22) {
+            const rr = Math.pow(rnd(), 1.65) * 1.45;
+            const th = rnd() * Math.PI * 2;
+            const ph = Math.acos(2 * rnd() - 1);
+            vortex[k] = rr * Math.sin(ph) * Math.cos(th);
+            vortex[k + 1] = rr * Math.sin(ph) * Math.sin(th) * 0.62;
+            vortex[k + 2] = rr * Math.cos(ph) * 0.72;
+          } else {
+            const arm = i % arms;
+            const t = Math.pow(rnd(), 0.62);
+            const radius = 0.42 + t * 5.75;
+            const angle = arm * Math.PI * 2 / arms + radius * 0.76 + (rnd() - 0.5) * 0.3;
+            const spread = (1 - t) * 0.34 + 0.055;
+            vortex[k] = Math.cos(angle) * radius + (rnd() - 0.5) * spread * 2;
+            vortex[k + 1] = Math.sin(angle) * radius * 0.57 + (rnd() - 0.5) * spread * 1.3;
+            vortex[k + 2] = (rnd() - 0.5) * (0.5 + 0.7 * (1 - t)) + Math.sin(angle * 2) * 0.12;
+          }
+          // 3) Quantum AI core: neural shell, fusion nucleus, three orbit rings, helical filaments.
+          let x = 0, y = 0, z = 0;
+          if (i < outerEnd) {
+            const j = i + 0.5;
+            const yy = 1 - 2 * j / outerEnd;
+            const rr = Math.sqrt(Math.max(0, 1 - yy * yy));
+            const th = j * golden;
+            const rad = 3.12 + (rnd() - 0.5) * 0.12;
+            x = Math.cos(th) * rr * rad; y = yy * rad; z = Math.sin(th) * rr * rad;
+          } else if (i < innerEnd) {
+            const rr = Math.pow(rnd(), 1 / 3) * 1.62;
+            const th = rnd() * Math.PI * 2;
+            const ph = Math.acos(2 * rnd() - 1);
+            x = rr * Math.sin(ph) * Math.cos(th);
+            y = rr * Math.cos(ph);
+            z = rr * Math.sin(ph) * Math.sin(th);
+          } else if (i < ringEnd) {
+            const ring = ringDefs[(i - innerEnd) % 3];
+            const theta = rnd() * Math.PI * 2;
+            const phi = rnd() * Math.PI * 2;
+            const rho = ring.tube * Math.pow(rnd(), 0.55);
+            const major = ring.R + rho * Math.cos(phi);
+            [x, y, z] = rotateXYZ(
+              major * Math.cos(theta), major * Math.sin(theta), rho * Math.sin(phi),
+              ring.rx, ring.ry, ring.rz
+            );
+          } else {
+            const arm = i % 6;
+            const t = rnd();
+            const theta = arm * Math.PI / 3 + t * 8.4;
+            const rad = 1.76 + Math.pow(t, 0.82) * 3.48;
+            const yy = (t - 0.5) * 1.9;
+            const sp = (1 - t) * 0.13 + 0.02;
+            [x, y, z] = rotateXYZ(
+              Math.cos(theta) * rad + (rnd() - 0.5) * sp,
+              Math.sin(theta) * rad + (rnd() - 0.5) * sp,
+              yy + rnd() * 0.08, 0.17, 0.22, 0.15
+            );
+          }
+          core[k] = x; core[k + 1] = y; core[k + 2] = z;
+        }
+
+        geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(scatter, 3));
+        geometry.setAttribute('aVortex', new THREE.BufferAttribute(vortex, 3));
+        geometry.setAttribute('aCore', new THREE.BufferAttribute(core, 3));
+        geometry.setAttribute('aSeed', new THREE.BufferAttribute(randomSeed, 3));
+        geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+        material = new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+          uniforms: { uTime: { value: 0 }, uPixelScale: { value: 1 }, uFade: { value: 1 } },
+          vertexShader: `
+            uniform float uTime;uniform float uPixelScale;
+            attribute vec3 aVortex;attribute vec3 aCore;attribute vec3 aSeed;attribute float aSize;
+            varying float vAlpha;varying float vMix;varying float vTone;
+            float easeOut(float x){x=clamp(x,0.,1.);return 1.-pow(1.-x,3.);}
+            void main(){
+              float pv=easeOut(clamp((uTime-(0.35+aSeed.x*0.7))/1.55,0.,1.));
+              float pc=easeOut(clamp((uTime-(2.55+aSeed.y*0.5))/1.6,0.,1.));
+              vec3 p=mix(position,aVortex,pv);p=mix(p,aCore,pc);
+              float s1=sin(pv*3.14159265),s2=sin(pc*3.14159265);
+              float ang=s1*(.65+.75*aSeed.z)+s2*(1.25*(aSeed.z-.5));float ca=cos(ang),sa=sin(ang);
+              p.xy=mat2(ca,-sa,sa,ca)*p.xy;
+              p.z+=(s1*1.4+s2*1.0)*sin(aSeed.x*6.283+uTime*1.25);
+              float drift=.018+.045*s1+.035*s2;
+              p+=vec3(sin(uTime*.7+aSeed.y*12.),cos(uTime*.6+aSeed.z*11.),sin(uTime*.5+aSeed.x*9.))*drift;
+              float rad=length(p),wave=exp(-pow((rad-mod(uTime*2.1,6.0)+.4)*1.15,2.));
+              p+=normalize(p+vec3(.0001))*(sin(uTime*2.1+aSeed.x*6.283)*.052*pc);
+              vec4 mv=modelViewMatrix*vec4(p,1.);
+              float tw=.64+.36*sin(uTime*(1.15+aSeed.z*3.0)+aSeed.x*6.283);
+              gl_PointSize=clamp(aSize*uPixelScale/max(.8,-mv.z)*(.80+.25*tw)*(1.+wave*.9*pc),1.,30.);
+              vAlpha=tw*(.38+.62*pv)*(1.+wave*.8*pc);vMix=aSeed.y;vTone=aSeed.z;gl_Position=projectionMatrix*mv;
+            }`,
+          fragmentShader: `
+            uniform float uFade;varying float vAlpha;varying float vMix;varying float vTone;
+            void main(){
+              vec2 p=gl_PointCoord-.5;float d=length(p)*2.;if(d>1.)discard;
+              float core=1.-smoothstep(0.,.47,d);float halo=pow(max(0.,1.-d),2.3);
+              float a=(core*.96+halo*.27)*vAlpha*uFade;
+              vec3 blue=vec3(.16,.56,1.),violet=vec3(.58,.40,1.),white=vec3(.95,.98,1.);
+              vec3 accent=mix(blue,violet,clamp(vTone*1.25-.12,0.,1.));
+              vec3 col=mix(accent,white,.45+.4*vMix);
+              gl_FragColor=vec4(col,a);
+            }`
+        });
+        const points = new THREE.Points(geometry, material);
+        points.frustumCulled = false;
+        group.add(points);
+        const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        resizeHandler = () => {
+          if (!renderer) return;
+          const w = innerWidth, h = innerHeight;
+          renderer.setSize(w, h, false);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          material.uniforms.uPixelScale.value = renderer.domElement.height / (2 * tanHalf);
+          fitZ = Math.max(11.2, 13.6 / (2 * tanHalf * Math.max(0.3, w / h)), 10.4 / (2 * tanHalf));
+        };
+        resizeHandler();
+        window.addEventListener('resize', resizeHandler, { passive: true });
+        const dark = new THREE.Color(0x020611);
+        const light = new THREE.Color(0xf3f8ff);
+        const bg = new THREE.Color();
+        let animationStart = 0;
+        function frame(now) {
+          if (finished || document.hidden) { raf = 0; return; }
+          raf = requestAnimationFrame(frame);
+          if (!animationStart) animationStart = now;
+          elapsed = (now - animationStart) / 1000;
+          const t = elapsed;
+          window.__cloudcutIntroState.elapsedMs = Math.round(t * 1000);
+          material.uniforms.uTime.value = t;
+          material.uniforms.uFade.value = 1 - easeOut((t - 6.3) / 1.05);
+          const whiteOut = easeOut((t - 6.3) / 1.2);
+          bg.copy(dark).lerp(light, whiteOut);
+          renderer.setClearColor(bg, 1);
+          pointer.sx += (pointer.x - pointer.sx) * 0.055;
+          pointer.sy += (pointer.y - pointer.sy) * 0.055;
+          group.rotation.y = pointer.sx * 0.24 + Math.sin(t * 0.26) * 0.075 + Math.max(0, t - 2.4) * 0.105;
+          group.rotation.x = -pointer.sy * 0.15 + Math.sin(t * 0.21) * 0.04;
+          camera.position.z = fitZ + (1 - easeOut(t / 5.3)) * 4.6;
+          camera.position.x = pointer.sx * 0.42 + Math.sin(t * 0.24) * 0.16;
+          camera.position.y = -pointer.sy * 0.28 + Math.sin(t * 0.21) * 0.10;
+          camera.lookAt(0, 0, 0);
+          renderer.render(scene, camera);
+          if (t >= INTRO_DURATION) finishIntro('completed');
+        }
+        raf = requestAnimationFrame(frame);
+      } catch (error) {
+        window.__cloudcutIntroError = String(error?.stack || error?.message || error);
+        console.info('CloudCut particle intro unavailable; entering native workspace.', error);
+        finishIntro('error');
+      }
+    }
+  </script>
+</body>
+</html>

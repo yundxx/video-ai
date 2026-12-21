@@ -2,9 +2,13 @@ import XCTest
 @testable import YunjianCore
 
 final class AppModelTests: XCTestCase {
-    func testDesktopNavigationKeepsFourteenPlannedSurfaces() {
-        XCTAssertEqual(AppSection.allCases.count, 14)
-        XCTAssertEqual(Set(AppSection.allCases.map(\.id)).count, 14)
+    func testDesktopNavigationKeepsTenConfirmedDestinations() {
+        XCTAssertEqual(AppSection.allCases.count, 10)
+        XCTAssertEqual(AppSection.allCases.map(\.title), [
+            "总览", "项目", "创作工作流", "素材资产", "任务中心",
+            "审核台", "发布计划", "数据复盘", "能力与连接", "设置"
+        ])
+        XCTAssertEqual(Set(AppSection.allCases.map(\.id)).count, 10)
     }
 
     func testDefaultAPIConfigurationMatchesLocalBackendContract() {
@@ -18,7 +22,21 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(configuration.apiPrefix, "/api/v1")
     }
 
-    func testTaskPayloadMatchesBackendCreateSchema() throws {
+    func testIntroPolicyIsOneLaunchAndRespectsReducedMotion() {
+        XCTAssertEqual(IntroPolicy.durationSeconds, 7.8, accuracy: 0.0001)
+        XCTAssertTrue(IntroPolicy.shouldShow(reduceMotion: false))
+        XCTAssertFalse(IntroPolicy.shouldShow(reduceMotion: true))
+        XCTAssertFalse(IntroPolicy.shouldShow(reduceMotion: false, forceSkip: true))
+        XCTAssertFalse(IntroPolicy.shouldShow(reduceMotion: false, hasAlreadyPresented: true))
+    }
+
+    func testMoneyDisplayKeepsTwoDecimalYuanFromFen() {
+        XCTAssertEqual(MoneyFormat.yuan(0), "¥0.00")
+        XCTAssertEqual(MoneyFormat.yuan(1), "¥0.01")
+        XCTAssertEqual(MoneyFormat.yuan(1000), "¥10.00")
+    }
+
+    func testTaskPayloadMatchesLegacyBackendCreateSchema() throws {
         let payload = TaskPayload(
             name: "parse source",
             taskType: "video.breakdown",
@@ -31,7 +49,6 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(object?["task_type"] as? String, "video.breakdown")
         XCTAssertEqual((object?["input_payload"] as? [String: String])?["uri"], "demo://video")
         XCTAssertEqual(object?["timeout_seconds"] as? Int, 120)
-        XCTAssertNil(object?["prompt"])
     }
 
     func testJSONValueRoundTripsNestedPayloads() throws {

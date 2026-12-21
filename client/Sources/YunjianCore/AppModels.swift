@@ -2,7 +2,7 @@ import Foundation
 
 public enum SidebarGroup: String, CaseIterable, Identifiable, Sendable {
     case workspace
-    case studio
+    case production
     case system
 
     public var id: String { rawValue }
@@ -10,118 +10,108 @@ public enum SidebarGroup: String, CaseIterable, Identifiable, Sendable {
     public var title: String {
         switch self {
         case .workspace: "工作空间"
-        case .studio: "创作工具"
-        case .system: "连接与设置"
+        case .production: "生产与复盘"
+        case .system: "能力与设置"
         }
     }
 }
 
-/// The first desktop navigation shell reserves all 14 primary surfaces.
+/// Canonical ten native macOS navigation destinations confirmed for CloudCut AI.
 public enum AppSection: String, CaseIterable, Identifiable, Sendable {
-    case home, tasks, workflows
-    case projects, assets, editor, subtitles, voice, templates, renders
-    case agent, api, notifications, preferences
+    case overview
+    case projects
+    case workflows
+    case assets
+    case tasks
+    case reviews
+    case publishing
+    case analytics
+    case capabilities
+    case settings
 
     public var id: String { rawValue }
 
     public var group: SidebarGroup {
         switch self {
-        case .home, .tasks, .workflows: .workspace
-        case .projects, .assets, .editor, .subtitles, .voice, .templates, .renders: .studio
-        case .agent, .api, .notifications, .preferences: .system
+        case .overview, .projects, .workflows, .assets: .workspace
+        case .tasks, .reviews, .publishing, .analytics: .production
+        case .capabilities, .settings: .system
         }
     }
 
     public var title: String {
         switch self {
-        case .home: "工作台"
-        case .tasks: "任务"
-        case .workflows: "工作流"
+        case .overview: "总览"
         case .projects: "项目"
-        case .assets: "素材库"
-        case .editor: "剪辑台"
-        case .subtitles: "字幕"
-        case .voice: "配音"
-        case .templates: "模板"
-        case .renders: "渲染队列"
-        case .agent: "本地 Agent"
-        case .api: "API 设置"
-        case .notifications: "通知"
-        case .preferences: "偏好设置"
+        case .workflows: "创作工作流"
+        case .assets: "素材资产"
+        case .tasks: "任务中心"
+        case .reviews: "审核台"
+        case .publishing: "发布计划"
+        case .analytics: "数据复盘"
+        case .capabilities: "能力与连接"
+        case .settings: "设置"
         }
     }
 
     public var symbol: String {
         switch self {
-        case .home: "square.grid.2x2.fill"
-        case .tasks: "checklist"
-        case .workflows: "point.3.connected.trianglepath.dotted"
+        case .overview: "square.grid.2x2.fill"
         case .projects: "film.stack"
+        case .workflows: "point.3.connected.trianglepath.dotted"
         case .assets: "photo.on.rectangle.angled"
-        case .editor: "scissors"
-        case .subtitles: "captions.bubble"
-        case .voice: "waveform"
-        case .templates: "square.grid.3x3"
-        case .renders: "sparkles.rectangle.stack"
-        case .agent: "desktopcomputer"
-        case .api: "point.3.connected.trianglepath.dotted"
-        case .notifications: "bell"
-        case .preferences: "slider.horizontal.3"
+        case .tasks: "checklist"
+        case .reviews: "checkmark.seal"
+        case .publishing: "paperplane"
+        case .analytics: "chart.xyaxis.line"
+        case .capabilities: "link"
+        case .settings: "slider.horizontal.3"
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .home: "云端创作，一处掌握"
-        case .tasks: "查看生成任务与执行进度"
-        case .workflows: "编排可复用的 AI 制作流程"
-        case .projects: "整理你的短片与系列内容"
-        case .assets: "集中管理图片、视频与音频"
-        case .editor: "预览画面并组合时间线"
-        case .subtitles: "生成、校对与排版字幕"
-        case .voice: "选择音色并生成旁白"
-        case .templates: "复用品牌与视频样式"
-        case .renders: "查看云端导出与渲染"
-        case .agent: "本地 Mac 辅助节点"
-        case .api: "管理云端服务连接"
-        case .notifications: "任务和连接活动"
-        case .preferences: "调整桌面端体验"
+        case .overview: "预算、项目与生产状态"
+        case .projects: "租户级视频项目库"
+        case .workflows: "N01–N19 创作工作流"
+        case .assets: "素材版本、来源与授权"
+        case .tasks: "真实队列、租约与回执"
+        case .reviews: "脚本、毛片与成片人工决策"
+        case .publishing: "排期、确认与本地草稿回执"
+        case .analytics: "成本与效果复盘"
+        case .capabilities: "模型路由、工具链与本地节点"
+        case .settings: "账号、租户、连接与偏好"
         }
     }
 }
 
-public enum TaskStatus: String, CaseIterable, Identifiable, Sendable {
-    case running, queued, succeeded, failed
+public enum LoadPhase<Value> {
+    case idle
+    case loading
+    case loaded(Value)
+    case failed(String)
 
-    public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .running: "处理中"
-        case .queued: "排队中"
-        case .succeeded: "已完成"
-        case .failed: "需要处理"
-        }
+    public var isLoading: Bool {
+        if case .loading = self { return true }
+        return false
     }
 }
 
-public enum WorkflowStepState: String, Sendable {
-    case complete, active, waiting
-}
+public enum IntroPolicy {
+    public static let durationSeconds: Double = 7.8
+    public static let nativeFallbackSeconds: Double = 9.2
 
-public enum AgentConnectionState: String, Sendable {
-    case disconnected, connecting, connected
-
-    public var title: String {
-        switch self {
-        case .disconnected: "未连接"
-        case .connecting: "连接中"
-        case .connected: "已连接"
-        }
+    /// Pure one-launch decision used by the WKWebView bridge and the CLI self-check.
+    public static func shouldShow(
+        reduceMotion: Bool,
+        forceSkip: Bool = false,
+        hasAlreadyPresented: Bool = false
+    ) -> Bool {
+        !reduceMotion && !forceSkip && !hasAlreadyPresented
     }
 }
 
-/// Local-first settings for the cloud API. No credentials are stored here.
+/// Local-first settings for the cloud API. Secret tokens live in Keychain, not here.
 public struct APIConfiguration: Sendable, Equatable {
     public static let defaultBaseURL = "http://127.0.0.1:8000"
     public static let defaultAPIPrefix = "/api/v1"
@@ -137,9 +127,16 @@ public struct APIConfiguration: Sendable, Equatable {
         let normalized = apiPrefix.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         self.apiPrefix = normalized.isEmpty ? "" : "/\(normalized)"
     }
+
+    public static func stored(defaults: UserDefaults = .standard) -> APIConfiguration {
+        let rawURL = defaults.string(forKey: "api.baseURL") ?? defaultBaseURL
+        let rawPrefix = defaults.string(forKey: "api.prefix") ?? defaultAPIPrefix
+        let url = URL(string: rawURL) ?? URL(string: defaultBaseURL)!
+        return APIConfiguration(baseURL: url, apiPrefix: rawPrefix)
+    }
 }
 
-/// JSON payloads remain schema-tolerant until the backend response DTOs are versioned.
+/// Retained for tolerance while the M1/M2 project DTOs replace legacy untyped payloads.
 public indirect enum JSONValue: Codable, Sendable, Equatable {
     case object([String: JSONValue])
     case array([JSONValue])
@@ -150,21 +147,13 @@ public indirect enum JSONValue: Codable, Sendable, Equatable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
-        if container.decodeNil() {
-            self = .null
-        } else if let value = try? container.decode(Bool.self) {
-            self = .bool(value)
-        } else if let value = try? container.decode(Double.self) {
-            self = .number(value)
-        } else if let value = try? container.decode(String.self) {
-            self = .string(value)
-        } else if let value = try? container.decode([JSONValue].self) {
-            self = .array(value)
-        } else if let value = try? container.decode([String: JSONValue].self) {
-            self = .object(value)
-        } else {
-            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unsupported JSON value")
-        }
+        if container.decodeNil() { self = .null }
+        else if let value = try? container.decode(Bool.self) { self = .bool(value) }
+        else if let value = try? container.decode(Double.self) { self = .number(value) }
+        else if let value = try? container.decode(String.self) { self = .string(value) }
+        else if let value = try? container.decode([JSONValue].self) { self = .array(value) }
+        else if let value = try? container.decode([String: JSONValue].self) { self = .object(value) }
+        else { throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unsupported JSON value") }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -188,7 +177,6 @@ public indirect enum JSONValue: Codable, Sendable, Equatable {
 public struct ProjectPayload: Encodable, Sendable {
     public var name: String
     public var description: String?
-
     public init(name: String, description: String? = nil) {
         self.name = name
         self.description = description
@@ -199,17 +187,12 @@ public struct WorkflowPayload: Encodable, Sendable {
     public var name: String
     public var description: String?
     public var projectID: String?
-
     public init(name: String, description: String? = nil, projectID: String? = nil) {
         self.name = name
         self.description = description
         self.projectID = projectID
     }
-
-    enum CodingKeys: String, CodingKey {
-        case name, description
-        case projectID = "project_id"
-    }
+    enum CodingKeys: String, CodingKey { case name, description, projectID = "project_id" }
 }
 
 public struct TaskPayload: Encodable, Sendable {
@@ -218,7 +201,6 @@ public struct TaskPayload: Encodable, Sendable {
     public var inputPayload: [String: JSONValue]
     public var adapter: String?
     public var timeoutSeconds: Int?
-
     public init(
         name: String,
         taskType: String = "generic",
@@ -232,12 +214,7 @@ public struct TaskPayload: Encodable, Sendable {
         self.adapter = adapter
         self.timeoutSeconds = timeoutSeconds
     }
-
     enum CodingKeys: String, CodingKey {
-        case name
-        case taskType = "task_type"
-        case inputPayload = "input_payload"
-        case adapter
-        case timeoutSeconds = "timeout_seconds"
+        case name, taskType = "task_type", inputPayload = "input_payload", adapter, timeoutSeconds = "timeout_seconds"
     }
 }

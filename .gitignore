@@ -8,3 +8,13 @@ server/.pycache/
 server/*.db
 client/.build/
 *.pyc
+.tools/
+server/.env
+server/.data/
+server/test-*.db
+server/cloudcut.db
+server/.coverage
+server/htmlcov/
+.swiftpm/
+client/.swiftpm/
+docs/.DS_Store
