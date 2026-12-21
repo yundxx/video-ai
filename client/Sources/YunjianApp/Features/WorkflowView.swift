@@ -19,7 +19,7 @@ struct WorkflowView: View {
     var body: some View {
         CCPageStack {
             HStack {
-                CCPageTitle(title: "创作工作流", subtitle: "真实 WorkflowRun / StageTask / 四审核门禁 / FFmpeg 草片与成片。智能阶段当前为过渡规则引擎，真实本地模型接入状态以运行输出为准。")
+                CCPageTitle(title: "创作工作流", subtitle: "真实 WorkflowRun / StageTask / 四审核门禁 / FFmpeg 草片与成片。N03 脚本字幕、N04 本地模板文案、N19 启发式策略为免费平替；N06 使用 Apple 本地语音，不冒充第三方大模型。")
                 Spacer()
                 Button { Task { await workflow.reload() } } label: { Label("刷新运行", systemImage: "arrow.clockwise") }
                     .buttonStyle(CCSecondaryButtonStyle()).disabled(workflow.isLoading)

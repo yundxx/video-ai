@@ -5,11 +5,10 @@
 ## M2 进行中（IN PROGRESS / BLOCKED，非验收完成）
 
 - 后端已实现并测试：`0005_m2_workflow` 11表强制 RLS；N01–N19 版本化工作流定义、四审核门禁、独立 PostgreSQL worker 租约/fencing/重试/取消、退回新不可变 revision、零金额预算授权、四 scope 版本授权硬门禁；真实 FFmpeg 草片/成片、多轨混音/ducking/淡入淡出、GIF/WebP/WAV/MP3 与批量 MP4 变体；Python 隔离节点、回环 HTTP、静态循环、有界 Map、输出条件与 on_failure 恢复分支；发布计划、不可变包、Dry-run 回执。
-- 本机真实本地能力：Apple Vision 的 N11 人脸/显著性/OCR、focus crop 与前景实例蒙版；真实 `image_matte` 产物已在 N12 通过 FFmpeg `maskedmerge` 替换成片背景（像素级测试验证，N09草片保持原图）。Apple AVSpeech N06 本地语音合成 WAV 已真正进入 FFmpeg 草片/成片音轨。它们是系统框架能力，不冒充可替换第三方神经模型。
+- 本机真实能力：Apple Vision 的 N11 人脸/显著性/OCR、focus crop 与前景实例蒙版，真实 `image_matte` 在 N12 经 FFmpeg `maskedmerge` 换底；Apple AVSpeech N06 本地中文语音合成进入成片音轨。免费本机平替：N03 使用用户 transcript/脚本按画面时长比例生成并烧录字幕（不做 ASR）；N04 中文模板+关键词文案（非神经 LLM）；N19 本地启发式 Dry-run 策略。运行回执明确标注 `free_local_alternative`、`not_used_free_alternative`，不冒充第三方模型。
 - 原生 Swift：工作流启动/运行/N01–N19任务、任务中心、审核台、发布计划/包/Dry-run 回执、草稿可视画布（拖拽位置、门禁/重试、保存/发布）、成片下载 SHA 校验/NSSavePanel（已真实点击保存并归档校验副本）、草稿重开修复；已保存真实 GUI 截帧与导出 MP4 证据。
-- 自动化：`server/scripts/m2_backend_verify.sh` 的真实输出为 M0 44、M1 13、M1.1 7、M2 13 passed、XCTest 12 tests 0 failures；脚本明确输出 PARTIAL，不是最终 M2 验收。
-- 阻塞：第三方 PyPI 运行时下载多轮无进展、HuggingFace 超时，缺 onnxruntime/sherpa/faster-whisper/torch/mlx 与模型权重；ASR、中文 LLM、生成式图像/视频、自定义神经 TTS 等仍是显式 `not_integrated` 规则占位，不静默降级、不调用云 API。Apple SFSpeech CLI 实验 Abort trap 且未接入，已清理。
-- 仍缺：高阶专业时间线完整实现与编辑器/实时近似预览、原生图新增节点/拖线/配置控件、子流程引用、失败/并行/Map 全高级语义的相应原生可视化、NSSavePanel 实际落盘验收、最终 M2 严格门禁/报告/提交。详见 [M2 阶段记录](docs/20261221-M2阶段记录-后端工作流与DryRun.md)。
+- 自动化：`server/scripts/m2_backend_verify.sh` 的真实输出为 M0 44、M1 13、M1.1 7、M2 14 passed、XCTest 12 tests 0 failures；脚本明确输出 PARTIAL，不是最终 M2 验收。
+- 用户收缩后的边界：不再下载中文 VITS/Whisper/扩散/LLM 大权重，不要求 VPN，不要求用户授予额外语音权限；onnxruntime/sherpa 运行时已安装但未用于推理。N03 不是语音识别，N04/N19 不是神经生成；本地生成式图/视频与神经修复增强未实现，完整高阶专业时间线、原生图新增节点/拖线、子流程引用、Map 并行、实时预览仍未完成，故不能宣称完整 M2 最终验收。
 
 ## 已完成：M1.1 素材版本 / VideoSource / 流式体验
 

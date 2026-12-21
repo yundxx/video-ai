@@ -143,6 +143,18 @@ def test_real_n01_n19_worker_four_gates_ffmpeg_artifacts_zero_budget_and_rights(
     assert final["current_revision"] == 1 and len(final["tasks"]) == 19
     assert [t["stage_code"] for t in final["tasks"]] == [f"N{i:02d}" for i in range(1, 20)]
     assert all(t["status"] == "succeeded" for t in final["tasks"])
+    free_n03 = next(t for t in final["tasks"] if t["stage_code"] == "N03")["output_json"]
+    free_n04 = next(t for t in final["tasks"] if t["stage_code"] == "N04")["output_json"]
+    free_n06 = next(t for t in final["tasks"] if t["stage_code"] == "N06")["output_json"]
+    free_n19 = next(t for t in final["tasks"] if t["stage_code"] == "N19")["output_json"]
+    assert free_n03["engine"] == "local_script_aligner" and free_n03["asr_performed"] is False
+    assert free_n03["substitutes"] == "third_party_asr" and free_n03["free_local_alternative"] is True
+    assert free_n03["model_status"] == "not_used_free_alternative"
+    assert free_n04["engine"] == "local_template_copywriter" and free_n04["generated_by_neural_model"] is False
+    assert free_n04["model_status"] == "not_used_free_alternative" and free_n04["script"]["cta"]
+    assert free_n19["engine"] == "local_heuristic_strategy" and free_n19["model_status"] == "not_used_free_alternative"
+    assert len(free_n19["recommendations"]) >= 2
+    assert "not_integrated" not in json.dumps([free_n03, free_n04, free_n06, free_n19])
     smart = next(t for t in final["tasks"] if t["stage_code"] == "N11")
     assert smart["output_json"]["engine"] == "apple_vision_local"
     assert smart["output_json"]["vision"]["engine"] == "apple_vision_local"
@@ -169,6 +181,8 @@ def test_real_n01_n19_worker_four_gates_ffmpeg_artifacts_zero_budget_and_rights(
             assert artifact["metadata_json"]["audio_roles"] == ["voiceover"]
             assert artifact["metadata_json"]["audio_tracks"] == 1
             assert any(row["role"] == "voiceover" and row["generated"] is True for row in artifact["metadata_json"]["rendered_from_assets"])
+            assert len(artifact["metadata_json"]["captions"]) >= 1
+            assert artifact["metadata_json"]["subtitle_policy"] == "script_driven_proportional_no_asr"
             path = OBJECT_ROOT / artifact["object_key"]
             assert path.is_file() and path.stat().st_size == artifact["size_bytes"]
             completed = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration,size:stream=codec_name,width,height,r_frame_rate", "-of", "json", str(path)], capture_output=True, text=True, check=True)
@@ -485,7 +499,7 @@ def test_conditional_output_edges_execute_selected_branch_and_skip_other(client:
     definition = default_definition("条件路由图")
     definition["edges"] = [e for e in definition["edges"] if not (e["source"] == "N04" and e["target"] == "N05")]
     definition["edges"] += [
-        {"source": "N04", "target": "branch-match", "condition": "equals:engine:local_deterministic_draft"},
+        {"source": "N04", "target": "branch-match", "condition": "equals:engine:local_template_copywriter"},
         {"source": "N04", "target": "branch-skip", "condition": "equals:engine:never"},
         {"source": "branch-match", "target": "N05", "condition": "always"},
         {"source": "branch-skip", "target": "N05", "condition": "always"},

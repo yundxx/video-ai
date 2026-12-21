@@ -117,7 +117,21 @@ def render_timeline(sources: List[Dict[str, Any]], timeline: Dict[str, Any], out
             filters.append(f"[bg{i}][fg{i}][m{i}]maskedmerge[v{i}]")
         concat_inputs.append(f"[v{i}]")
     filters.append(f"{''.join(concat_inputs)}concat=n={len(planned)}:v=1:a=0[vcat]")
-    filters.append(f"[vcat]trim=duration={total:.3f},setpts=PTS-STARTPTS[vout]")
+    subtitle_chain = f"[vcat]trim=duration={total:.3f},setpts=PTS-STARTPTS"
+    used_captions: List[Dict[str, Any]] = []
+    for sub in (timeline.get("subtitles") or [])[:8]:
+        start = max(0.0, min(total, float(sub.get("start", 0.0))))
+        end = max(0.0, min(total, float(sub.get("end", 0.0))))
+        caption = str(sub.get("text", "")).strip()[:40]
+        if end <= start or not caption:
+            continue
+        subtitle_chain += (
+            f",drawtext=fontfile='{FONT}':text='{_t(caption)}':fontcolor=white:fontsize={max(16, width // 22)}:"
+            f"x=(w-text_w)/2:y=h-th-118:borderw=2:bordercolor=black@0.85:"
+            f"enable='between(t,{start:.3f},{end:.3f})'"
+        )
+        used_captions.append({"start": round(start, 3), "end": round(end, 3), "text": caption})
+    filters.append(subtitle_chain + "[vout]")
     input_index = next_input
     audio_labels: List[str] = []
     voice_labels: List[str] = []
@@ -178,4 +192,5 @@ def render_timeline(sources: List[Dict[str, Any]], timeline: Dict[str, Any], out
     if completed.returncode != 0 or not output.is_file() or output.stat().st_size <= 0:
         raise RuntimeError("ffmpeg_render_failed: " + (completed.stderr or "")[-1500:])
     return {"width": width, "height": height, "fps": fps, "duration_seconds": round(total, 3),
-            "shots": len(planned), "audio_tracks": len(audio[:4]), "codec": "h264/aac"}
+            "shots": len(planned), "audio_tracks": len(audio[:4]), "codec": "h264/aac",
+            "captions": used_captions, "subtitle_policy": timeline.get("subtitle_policy", "none")}

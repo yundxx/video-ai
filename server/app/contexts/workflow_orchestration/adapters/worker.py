@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,35 @@ from app.contexts.workflow_orchestration.adapters.persistence.models import (
 )
 from app.contexts.workflow_orchestration.adapters.service import REQUIRED_SCOPES, WorkflowService, workflow_service
 from app.platform.messaging.outbox import append_outbox
+
+
+def _free_narration(run_input: Dict[str, Any], title: str) -> str:
+    """Free local copywriter alternative: explicit narration/transcript, else a concise script template."""
+    explicit = str(run_input.get("narration") or run_input.get("transcript") or "").strip()
+    if explicit:
+        return explicit[:500]
+    idea = str(run_input.get("idea") or run_input.get("theme") or title).strip()[:240]
+    idea = idea.rstrip("。.!！?？；; ")
+    return f"{idea}。用清晰节奏讲清重点，让每一屏都有价值。"
+
+
+def _script_captions(text: str, duration: float) -> list[Dict[str, Any]]:
+    """Free ASR alternative: burn captions whose text comes from the script and timing is proportional to screen duration."""
+    pieces = [p.strip() for p in re.split(r"(?<=[。！？!?；;])", text) if p.strip()]
+    if not pieces:
+        pieces = [text.strip() or "云剪本地字幕"]
+    pieces = pieces[:6]
+    # Keep each card readable without depending on a downloaded model.
+    lines: list[str] = []
+    for piece in pieces:
+        if len(piece) <= 22:
+            lines.append(piece)
+        else:
+            lines.extend(piece[i:i + 22] for i in range(0, len(piece), 22))
+    lines = lines[:8]
+    total = max(0.1, float(duration))
+    slot = total / len(lines)
+    return [{"start": round(i * slot, 3), "end": round((i + 1) * slot, 3), "text": line} for i, line in enumerate(lines)]
 from app.platform.persistence.context import tenant_session
 from app.shared_kernel.clock import ensure_utc, utcnow
 from app.shared_kernel.events import new_event
@@ -207,6 +237,17 @@ class WorkflowWorker:
             if data["stage_code"] == "N09":
                 timeline.setdefault("width", 540 if video.aspect_ratio != "16:9" else 960)
                 timeline.setdefault("height", 960 if video.aspect_ratio == "9:16" else 540)
+            planned_seconds = 0.0
+            cap_seconds = float(timeline.get("duration_seconds", 180))
+            for source in sources:
+                if source.get("kind") in {"image", "video"} and source.get("role", "visual") in {"visual", "image", "video"}:
+                    piece = max(0.1, min(float(source.get("duration", 3.0)), 60.0, max(0.0, cap_seconds - planned_seconds)))
+                    if piece > 0.05:
+                        planned_seconds += piece
+            if planned_seconds <= 0.05:
+                planned_seconds = cap_seconds
+            timeline["subtitles"] = _script_captions(_free_narration((run.input_json or {}).get("run_input", {}), run.title), planned_seconds)
+            timeline["subtitle_policy"] = "script_driven_proportional_no_asr"
             audio_paths = [s["role"] for s in sources if s["role"] in {"voiceover", "music"}]
             tmp_dir = Path(tempfile.mkdtemp(prefix="workflow-render-"))
             output = tmp_dir / f"{data['stage_code'].lower()}.mp4"
@@ -242,15 +283,24 @@ class WorkflowWorker:
         if code == "N02":
             return {"remote_urls": [], "local_only": True, "engine": "local_only"}, None, "local_parser"
         if code == "N03":
-            return {"transcript": run_input.get("transcript", ""), "engine": "local_rule_placeholder", "model_status": "not_integrated"}, None, "local_rule"
+            text = _free_narration(run_input, data["run_title"])
+            return {"transcript": text, "engine": "local_script_aligner", "free_local_alternative": True,
+                    "substitutes": "third_party_asr", "asr_performed": False,
+                    "caption_source": "user_transcript" if run_input.get("transcript") else "script_text",
+                    "caption_policy": "proportional_to_screen_duration", "model_status": "not_used_free_alternative"}, None, "local_script_aligner"
         if code == "N04":
-            title = data["run_title"]; idea = run_input.get("idea") or run_input.get("theme") or title
-            return {"script": {"title": title, "narration": f"{idea}。这是由本地规则生成的 M2 流程草案。", "scenes": 1}, "engine": "local_deterministic_draft", "model_status": "not_integrated"}, None, "local_rule"
+            title = data["run_title"]
+            narration = _free_narration(run_input, title)
+            keywords = [p.strip() for p in re.split(r"[，,。.!！?？；;、\s]+", str(run_input.get("idea") or title)) if p.strip()][:5]
+            return {"script": {"title": title, "narration": narration, "scenes": 1, "keywords": keywords,
+                                "hook": narration[:16], "cta": "关注并收藏，下一条继续讲清重点。"},
+                    "engine": "local_template_copywriter", "free_local_alternative": True, "substitutes": "third_party_llm",
+                    "generated_by_neural_model": False, "model_status": "not_used_free_alternative"}, None, "local_template_copywriter"
         if code == "N06":
             helper = Path(__file__).resolve().parents[5] / ".tools" / "bin" / "cloudcut-tts"
             if not helper.is_file():
                 return {"audio_generated": False, "engine": "apple_tts_helper_not_built"}, None, "local_rule"
-            text_value = run_input.get("narration") or run_input.get("idea") or run_input.get("theme") or data["run_title"]
+            text_value = _free_narration(run_input, data["run_title"])
             text_value = str(text_value).strip()[:500] or "云剪本地语音合成"
             tmp_dir = Path(tempfile.mkdtemp(prefix="workflow-tts-"))
             output = tmp_dir / "speech.wav"
@@ -331,7 +381,21 @@ class WorkflowWorker:
         if code == "N18":
             return {"metrics": {"views": 0, "engagement": 0, "simulated": True}, "engine": "dry_run"}, None, "dry_run"
         if code == "N19":
-            return {"strategy": "dry_run_feedback_recorded", "engine": "local_deterministic_draft", "model_status": "not_integrated"}, None, "local_rule"
+            metrics = run_input.get("metrics") if isinstance(run_input.get("metrics"), dict) else {}
+            views = float(metrics.get("views", 0) or 0)
+            engagement = float(metrics.get("engagement", 0) or 0)
+            recommendations = []
+            if views <= 0:
+                recommendations.append("当前为无真实回流 Dry-run：先确认授权的发布渠道，再建立真实观看基线。")
+            if views > 0 and engagement / views < 0.03:
+                recommendations.append("互动率偏低：优先缩短开头、增强首屏利益点并加入明确行动号召。")
+            if views > 0 and engagement / views >= 0.03:
+                recommendations.append("互动表现较好：复用当前选题结构，保持稳定更新并测试新封面。")
+            recommendations.append("每轮仅替换一个变量（标题、字幕或封面），保留本机可比较的回执。")
+            return {"strategy": recommendations[0], "recommendations": recommendations,
+                    "engine": "local_heuristic_strategy", "free_local_alternative": True, "substitutes": "third_party_llm",
+                    "generated_by_neural_model": False, "model_status": "not_used_free_alternative",
+                    "input_metrics": {"views": views, "engagement": engagement}}, None, "local_heuristic_strategy"
         return {"passthrough": True, "stage": code}, None, "local_rule"
 
     def _run_python_node(self, node: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
